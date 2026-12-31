@@ -1994,3 +1994,201 @@ button.achievements-stat {
     padding-top: 12px;
   }
 }
+
+/* Compact preferences panel */
+.modal-panel-prefs {
+  padding: 14px 14px 12px;
+  max-width: 480px;
+}
+
+.pref-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.pref-modal-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.pref-modal-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.preference-card-compact {
+  width: min(480px, 100%);
+  padding: 14px;
+}
+
+.preference-hero-compact {
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.preference-hero-compact .preference-mascot {
+  width: 52px;
+  height: 52px;
+}
+
+.preference-hero-compact h1 {
+  font-size: 22px;
+}
+
+.pref-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.pref-row-stack {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pref-row-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.pref-chip-row,
+.preference-card-compact .preference-chip-row {
+  gap: 6px;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.pref-sheet .subject-chip,
+.preference-card-compact .subject-chip {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-width: 1.5px;
+}
+
+.pref-grade-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.pref-grade-btn {
+  padding: 5px 0;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pref-grade-btn.active {
+  background: var(--c-blue);
+  color: #ffffff;
+}
+
+.pref-stops {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.pref-stop {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pref-stop.active {
+  background: var(--btn-accent-bg);
+  color: var(--btn-accent-ink);
+}
+
+.pref-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.pref-switch-track {
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: #cbd5e1;
+  position: relative;
+  display: inline-block;
+}
+
+.pref-switch.on .pref-switch-track {
+  background: #16a34a;
+}
+
+.pref-switch-knob {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid var(--border-ink);
+}
+
+.pref-switch.on .pref-switch-knob {
+  left: 17px;
+}
+
+.pref-reset-row {
+  padding-top: 4px;
+}
+
+.pref-reset-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.preference-card-compact .preference-start {
+  margin-top: 10px;
+}
+
+@media (max-width: 540px) {
+  .pref-grade-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .preference-hero-compact .preference-mascot {
+    width: 44px;
+    height: 44px;
+  }
+}
