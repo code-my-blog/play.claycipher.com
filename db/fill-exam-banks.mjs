@@ -22,19 +22,26 @@ function loadDatabaseUrl() {
 loadDatabaseUrl();
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL missing');
 
-const TARGET = 1200;
 const sql = neon(process.env.DATABASE_URL);
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
-const gen = await server.ssrLoadModule('/src/engine/generators.ts');
-const examGen = await server.ssrLoadModule('/src/engine/examGenerators.ts');
 const banks = await server.ssrLoadModule('/src/engine/examBanks.ts');
+const catalog = await server.ssrLoadModule('/src/engine/examCatalog.ts');
 const content = await server.ssrLoadModule('/src/engine/questionContent.ts');
 const tags = await server.ssrLoadModule('/src/engine/questionTags.ts');
 const pools = await server.ssrLoadModule('/src/engine/questionPools.ts');
 
-const existingKeys = new Set((await sql`SELECT content_key FROM bank_questions`).map((row) => String(row.content_key)));
-const existingIds = new Set((await sql`SELECT id FROM bank_questions`).map((row) => String(row.id)));
-const usedPrompts = new Set();
+function conceptFor(subject, grade, prompt, explanation) {
+  return tags.conceptIdForChapter(undefined, subject, prompt, explanation) || pools.defaultConceptId(subject, grade);
+}
+
+function optionsFor(item, index) {
+  const unique = Array.from(new Set([item.correct, ...item.distractors.filter((choice) => choice !== item.correct)]));
+  while (unique.length < 4) unique.push(`${item.correct} (${unique.length})`);
+  const rotated = unique.slice(0, 4);
+  const shift = index % rotated.length;
+  const options = [...rotated.slice(shift), ...rotated.slice(0, shift)];
+  return { options, correctIndex: options.indexOf(item.correct) };
+}
 
 async function insertQuestions(rows) {
   if (rows.length === 0) return 0;
@@ -72,43 +79,45 @@ async function insertQuestions(rows) {
   return inserted.length;
 }
 
-function conceptFor(subject, grade) {
-  if (subject === 'math') return grade <= 2 ? 'number-sense' : grade <= 5 ? 'fractions' : 'algebra';
-  if (subject === 'science') return 'living-world';
-  if (subject === 'physics') return 'kinetic-energy';
-  if (subject === 'chemistry') return grade >= 11 ? 'organic-equations' : 'periodic-table';
-  if (subject === 'biology') return 'cells';
-  return 'verbs';
-}
-
 const storedByExam = {};
 for (const track of banks.EXAM_BANK_IDS) {
-  const subjects = examGen.examSubjectsForBank(track);
-  let stored = 0;
+  await sql`DELETE FROM bank_questions WHERE track = ${track} AND id LIKE 'xq:%'`;
+  const items = catalog.examCatalogFor(track);
+  const seen = new Set();
   const pending = [];
-  for (let index = 0; stored + pending.length < TARGET && index < 4000; index += 1) {
-    const subject = subjects[index % subjects.length];
+  let stored = 0;
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const key = banks.distinctExamPromptKey(item.prompt);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     const difficulty = /** @type {1|2|3} */ ((index % 3) + 1);
     const grade = 11;
-    const conceptId = conceptFor(subject, grade);
-    const query = { conceptId, subject, grade, difficulty, track };
-    const generated = gen.generatePoolQuestion(query, index);
-    if (!generated) continue;
+    const conceptId = conceptFor(item.subject, grade, item.prompt, item.explanation);
+    const query = { conceptId, subject: item.subject, grade, difficulty, track };
+    const packed = optionsFor(item, index);
     const id = `xq:${track}:${index}`;
-    const question = tags.stampQuestionTags({ ...generated, id, grades: [1, 12], boards: [track] });
-    if (usedPrompts.has(question.prompt) || existingKeys.has(content.questionContentKey(question)) || existingIds.has(id)) {
-      continue;
-    }
-    usedPrompts.add(question.prompt);
-    existingKeys.add(content.questionContentKey(question));
-    existingIds.add(id);
+    const question = tags.stampQuestionTags({
+      id,
+      subject: item.subject,
+      conceptId,
+      grades: [1, 12],
+      boards: [track],
+      prompt: item.prompt,
+      formula: item.formula,
+      options: packed.options,
+      correctIndex: packed.correctIndex,
+      hint: item.hint,
+      explanation: item.explanation,
+      difficulty,
+    });
     pending.push({
       id,
       contentKey: content.questionContentKey(question),
       poolKey: pools.poolKeyFor(query),
       grade,
-      subject,
-      conceptId,
+      subject: item.subject,
+      conceptId: question.conceptId,
       difficulty,
       track,
       question,
@@ -118,12 +127,13 @@ for (const track of banks.EXAM_BANK_IDS) {
     }
   }
   if (pending.length > 0) stored += await insertQuestions(pending);
-  const totalRows = await sql`SELECT COUNT(*)::int AS count FROM bank_questions WHERE track = ${track} AND id LIKE 'xq:%'`;
-  storedByExam[track] = { stored, total: Number(totalRows[0]?.count ?? 0) };
-  console.log(`exam ${track} stored=${stored} total=${storedByExam[track].total}`);
+  const rows = await sql`SELECT payload->>'prompt' AS prompt FROM bank_questions WHERE track = ${track} AND id LIKE 'xq:%'`;
+  const distinct = new Set(rows.map((row) => banks.distinctExamPromptKey(String(row.prompt ?? '')))).size;
+  storedByExam[track] = { stored, total: rows.length, distinct };
+  console.log(`exam ${track} stored=${stored} total=${rows.length} distinct=${distinct}`);
 }
 
-const short = Object.entries(storedByExam).filter(([, row]) => row.total < 1000);
+const short = Object.entries(storedByExam).filter(([, row]) => row.distinct < banks.EXAM_DISTINCT_FLOOR);
 console.log(JSON.stringify({ storedByExam, short }, null, 2));
 await server.close();
 if (short.length > 0) process.exitCode = 1;

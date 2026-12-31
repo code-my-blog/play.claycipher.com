@@ -1,7 +1,7 @@
 import type { CompletedSet, CurriculumTrackId, DifficultyId, PlayerProgress, SubjectId } from '../types/game';
 import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
 import { examSubjectsForBank } from './examGenerators';
-import { examBankForTrack, isExamTrack, isPlaceholderExamPrompt } from './examBanks';
+import { examBankForTrack, isExamTrack, isLegacyExamPrompt, isPlaceholderExamPrompt } from './examBanks';
 import {
   FAR_ALONG_ANSWERED,
   FAR_ALONG_READY_SIZE,
@@ -143,7 +143,9 @@ export function prepareReadyPool(progress: PlayerProgress): PlayerProgress {
   const existing = (progress.readyQuestionIds ?? []).filter((id) => {
     if (seen.has(id)) return false;
     const question = getSharedQuestion(id);
-    return Boolean(question && !isPlaceholderExamPrompt(question.prompt));
+    if (!question || isPlaceholderExamPrompt(question.prompt)) return false;
+    if (question.boards.some((board) => isExamTrack(board)) && isLegacyExamPrompt(question.prompt)) return false;
+    return true;
   });
   const ready = [...existing];
   const queries = queriesForProgress({ ...progress, questionSeed: seed });

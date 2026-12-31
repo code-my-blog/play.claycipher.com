@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EXAM_BANK_IDS, boardsForExamBank, questionBelongsToExamBank } from './examBanks';
+import { EXAM_BANK_IDS, EXAM_DISTINCT_FLOOR, boardsForExamBank, distinctExamPromptKey, questionBelongsToExamBank } from './examBanks';
+import { examCatalogFor } from './examCatalog';
+import { examSubjectsForBank } from './examGenerators';
 import { generatePoolQuestion } from './generators';
 import { pickQuestionDeck } from './questionPicker';
 import { questionContentKey } from './questionContent';
@@ -81,30 +83,53 @@ describe('separate exam question banks', () => {
     expect(trackHasQuestions('uk')).toBe(false);
   });
 
-  it('generates at least 1000 unique questions for each exam bank', () => {
-    const stems = new Map<string, string>();
+  it('keeps at least 1000 genuinely different questions in each exam bank', () => {
     for (const bank of EXAM_BANK_IDS) {
-      const keys = new Set<string>();
-      const prompts = new Set<string>();
-      for (let index = 0; index < 1000; index += 1) {
+      const catalog = examCatalogFor(bank);
+      const catalogKeys = new Set(catalog.map((item) => distinctExamPromptKey(item.prompt)));
+      expect(catalogKeys.size, bank).toBeGreaterThanOrEqual(EXAM_DISTINCT_FLOOR);
+
+      const subjects = examSubjectsForBank(bank);
+      const generatedKeys = new Set<string>();
+      const subjectIndex = new Map<string, number>();
+      for (const item of catalog) {
+        expect(subjects).toContain(item.subject);
+        const nextIndex = subjectIndex.get(item.subject) ?? 0;
+        subjectIndex.set(item.subject, nextIndex + 1);
+        const conceptId =
+          item.subject === 'math'
+            ? 'algebra'
+            : item.subject === 'physics'
+              ? 'kinetic-energy'
+              : item.subject === 'chemistry'
+                ? 'periodic-table'
+                : item.subject === 'biology'
+                  ? 'cells'
+                  : item.subject === 'english'
+                    ? 'verbs'
+                    : 'living-world';
         const question = generatePoolQuestion(
-          { conceptId: 'algebra', subject: 'math', grade: 11, difficulty: 1, track: bank },
-          index
+          { conceptId, subject: item.subject, grade: 11, difficulty: 1, track: bank },
+          nextIndex
         );
-        expect(question, `${bank} ${index}`).not.toBeNull();
+        expect(question, `${bank} ${item.subject} ${nextIndex}`).not.toBeNull();
         expect(hasRequiredQuestionTags(question!)).toBe(true);
         expect(questionBelongsToExamBank(question!.boards, bank)).toBe(true);
         expect(question!.prompt.toLowerCase()).not.toMatch(/drill set has \d+ practice cards/);
         expect(question!.prompt).not.toMatch(/item \d+:/);
-        keys.add(questionContentKey(question!));
-        prompts.add(question!.prompt);
-        const previous = stems.get(question!.prompt);
-        expect(previous, `${bank} shared stem with ${previous}`).toBeUndefined();
-        stems.set(question!.prompt, bank);
+        generatedKeys.add(distinctExamPromptKey(question!.prompt));
       }
-      expect(keys.size, bank).toBeGreaterThanOrEqual(1000);
-      expect(prompts.size, bank).toBeGreaterThanOrEqual(1000);
+      expect(generatedKeys.size, bank).toBeGreaterThanOrEqual(EXAM_DISTINCT_FLOOR);
     }
+  });
+
+  it('treats the same sentence with only numbers swapped as one question', () => {
+    expect(distinctExamPromptKey('EAMCET unit check 2: electric current is measured in which SI unit?')).toBe(
+      distinctExamPromptKey('EAMCET unit check 9: electric current is measured in which SI unit?')
+    );
+    expect(distinctExamPromptKey('a coil records 5 turns and a current factor of 17. What product is logged?')).toBe(
+      distinctExamPromptKey('a coil records 8 turns and a current factor of 21. What product is logged?')
+    );
   });
 
   it('serves only the chosen exam and does not repeat unused wording', () => {

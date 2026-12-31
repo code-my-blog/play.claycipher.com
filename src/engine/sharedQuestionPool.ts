@@ -7,7 +7,7 @@ import {
   type PoolQuery,
 } from './questionPools';
 import { questionContentKey } from './questionContent';
-import { isPlaceholderExamPrompt } from './examBanks';
+import { isExamTrack, isLegacyExamPrompt, isPlaceholderExamPrompt } from './examBanks';
 
 export interface SharedQuestionRecord {
   id: string;
@@ -47,7 +47,22 @@ function persist(): void {
 }
 
 function isUnplayableExamRecord(record: SharedQuestionRecord | undefined): boolean {
-  return Boolean(record?.question && isPlaceholderExamPrompt(record.question.prompt));
+  if (!record?.question) return false;
+  if (isPlaceholderExamPrompt(record.question.prompt)) return true;
+  const examTagged = record.question.boards.some((board) => isExamTrack(board));
+  return examTagged && isLegacyExamPrompt(record.question.prompt);
+}
+
+export function dropExamTrackQuestions(track: string): void {
+  hydrateSharedQuestionPool();
+  let changed = false;
+  for (const [id, record] of records) {
+    if (!record.question.boards.some((board) => board === track)) continue;
+    records.delete(id);
+    pendingUploadIds.delete(id);
+    changed = true;
+  }
+  if (changed) persist();
 }
 
 export function dropPlaceholderExamQuestions(): void {
@@ -77,7 +92,7 @@ export function hydrateSharedQuestionPool(): void {
     let skippedPlaceholder = false;
     for (const [id, record] of Object.entries(parsed ?? {})) {
       if (!record?.question || records.has(id)) continue;
-      if (isPlaceholderExamPrompt(record.question.prompt)) {
+      if (isUnplayableExamRecord({ id, poolKey: record.poolKey, question: record.question })) {
         skippedPlaceholder = true;
         continue;
       }
@@ -134,7 +149,7 @@ export function listSharedQuestionsForTracks(tracks: readonly string[]): QuizQue
   hydrateSharedQuestionPool();
   return [...records.values()]
     .filter((record) => record.question.boards.some((board) => tracks.includes(board)))
-    .filter((record) => !isPlaceholderExamPrompt(record.question.prompt))
+    .filter((record) => !isUnplayableExamRecord(record))
     .map((record) => record.question);
 }
 
@@ -143,7 +158,7 @@ export function mergeSharedQuestions(rows: SharedQuestionRecord[]): void {
   let changed = false;
   for (const row of rows) {
     if (!row?.id || !row.question || records.has(row.id)) continue;
-    if (isPlaceholderExamPrompt(row.question.prompt)) continue;
+    if (isUnplayableExamRecord(row)) continue;
     records.set(row.id, { id: row.id, poolKey: row.poolKey, question: row.question });
     changed = true;
   }

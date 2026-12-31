@@ -1,12 +1,20 @@
 import type { CurriculumTrackId, DifficultyId, Grade, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
 import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
-import { examBankForTrack, isExamTrack, isPlaceholderExamPrompt } from './examBanks';
+import {
+  distinctExamPromptKey,
+  examBankForTrack,
+  EXAM_DISTINCT_FLOOR,
+  isExamTrack,
+  isLegacyExamPrompt,
+  isPlaceholderExamPrompt,
+} from './examBanks';
 import { generatePoolQuestion } from './generators';
 import { getSubjectsForGrade } from './curriculum';
 import { questionContentKey } from './questionContent';
 import { conceptsForPool, poolKeyFor, sharedQuestionId, type PoolQuery } from './questionPools';
 import { stampQuestionTags, hasRequiredQuestionTags } from './questionTags';
 import {
+  dropExamTrackQuestions,
   dropPlaceholderExamQuestions,
   mergeSharedQuestions,
   pendingSharedUploads,
@@ -17,7 +25,7 @@ import {
 const LIVE_API_ORIGIN = 'https://play.claycipher.com';
 const PAGE_SIZE = 200;
 const FILL_TARGET = 40;
-const EXAM_FETCH_CAP = 1200;
+const EXAM_FETCH_CAP = 2000;
 
 function isNativeApp(): boolean {
   const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -78,21 +86,33 @@ async function fetchExamBank(track: string): Promise<{ configured: boolean; ques
     if (!response.ok) return { configured, questions };
     const body = (await response.json()) as {
       configured?: boolean;
+      ready?: boolean;
+      distinct?: number;
       total?: number;
       questions?: Array<{ id: string; poolKey: string; question: QuizQuestion }>;
     };
     if (!body.configured) return { configured: false, questions: [] };
     configured = true;
+    if (body.ready === false) {
+      dropExamTrackQuestions(track);
+      return { configured: true, questions: [] };
+    }
     const page = body.questions ?? [];
     const rows = page
       .filter((row) => row?.question && hasRequiredQuestionTags(stampQuestionTags(row.question)))
-      .filter((row) => !isPlaceholderExamPrompt(row.question.prompt))
+      .filter((row) => !isPlaceholderExamPrompt(row.question.prompt) && !isLegacyExamPrompt(row.question.prompt))
       .map((row) => ({ id: row.id, poolKey: row.poolKey, question: stampQuestionTags(row.question) }));
     questions.push(...rows);
     offset += PAGE_SIZE;
     if (page.length < PAGE_SIZE || (typeof body.total === 'number' && offset >= body.total)) break;
   }
   dropPlaceholderExamQuestions();
+  const distinct = new Set(questions.map((row) => distinctExamPromptKey(row.question.prompt))).size;
+  if (distinct < EXAM_DISTINCT_FLOOR) {
+    dropExamTrackQuestions(track);
+    return { configured, questions: [] };
+  }
+  dropExamTrackQuestions(track);
   return { configured, questions };
 }
 

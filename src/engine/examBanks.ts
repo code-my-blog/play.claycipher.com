@@ -74,3 +74,29 @@ export function isPlaceholderExamPrompt(prompt: string | undefined): boolean {
   if (!prompt) return false;
   return /\bitem \d{5,}:/i.test(prompt) || /drill set has \d+ practice cards/i.test(prompt);
 }
+
+/** Older repeating banks used numbered templates instead of catalog scenes. */
+export function isLegacyExamPrompt(prompt: string | undefined): boolean {
+  if (!prompt) return true;
+  if (isPlaceholderExamPrompt(prompt)) return true;
+  if (/^On a /i.test(prompt.trim())) return false;
+  return true;
+}
+
+const EXAM_LABEL_PATTERN =
+  /\b(?:ts\s+)?(?:nta\s+)?(?:singapore-cambridge\s+)?(?:eamcet|jee main|jee advanced|jee|iit|neet|sat|act|ap|gcse|a-level|psle|o-level|gaokao|common test(?: for university admissions)?)\b[:\s-]*/gi;
+
+/** Same sentence after dropping exam labels and swapping only numbers is one question. */
+export function distinctExamPromptKey(prompt: string | undefined): string {
+  if (!prompt) return '';
+  return prompt
+    .toLowerCase()
+    .replace(EXAM_LABEL_PATTERN, '')
+    .replace(/\b(?:item|set|unit check)\s*\d+\s*:/gi, '')
+    .replace(/\d+(?:\.\d+)?/g, '#')
+    .replace(/[^a-z#]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export const EXAM_DISTINCT_FLOOR = 1000;

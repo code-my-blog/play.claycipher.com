@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyNativeCors, handleNativePreflight } from './_auth.js';
 import { ensureSchema, getSql, isDbConfigured } from './_db.js';
+import { countDistinctExamPrompts, EXAM_DISTINCT_FLOOR } from './_examDistinct.js';
 
 const SUBJECTS = new Set(['math', 'science', 'physics', 'chemistry', 'biology', 'english']);
 const SCHOOL_TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
@@ -78,6 +79,22 @@ function isStoredQuestion(value: unknown): value is StoredQuestion {
   return true;
 }
 
+async function examBankStatus(
+  sql: ReturnType<typeof getSql>,
+  exam: string
+): Promise<{ total: number; distinct: number; ready: boolean }> {
+  const rows = await sql`
+    SELECT payload->>'prompt' AS prompt
+    FROM bank_questions
+    WHERE track = ${exam}
+      AND id LIKE 'xq:%'
+  `;
+  const prompts = rows.map((row) => (typeof row.prompt === 'string' ? row.prompt : ''));
+  const distinct = countDistinctExamPrompts(prompts);
+  const total = prompts.length;
+  return { total, distinct, ready: distinct >= EXAM_DISTINCT_FLOOR };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (handleNativePreflight(req, res)) return;
   applyNativeCors(req, res);
@@ -113,17 +130,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           GROUP BY grade, subject, concept_id, difficulty
           ORDER BY grade, subject, concept_id, difficulty
         `;
-        const examCounts = await sql`
-          SELECT track, COUNT(*)::int AS count
-          FROM bank_questions
-          WHERE track IN (
-            'eamcet', 'jee', 'jee-main', 'jee-advanced', 'iit', 'neet', 'sat', 'act', 'ap',
-            'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
-          )
-            AND id LIKE 'xq:%'
-          GROUP BY track
-          ORDER BY track
-        `;
+        const examCounts = [];
+        for (const bank of EXAM_BANKS) {
+          const status = await examBankStatus(sql, bank);
+          examCounts.push({
+            track: bank,
+            count: status.total,
+            distinct: status.distinct,
+            ready: status.ready,
+          });
+        }
         return res.status(200).json({
           configured: true,
           counts: rows.map((row) => ({
@@ -138,15 +154,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             difficulty: Number(row.difficulty),
             count: Number(row.count),
           })),
-          examCounts: examCounts.map((row) => ({
-            track: String(row.track),
-            count: Number(row.count),
-          })),
+          examCounts,
         });
       }
 
       const requestedExam = examBankFor(exam) ?? examBankFor(track);
       if (requestedExam && (!grade || !subject || !conceptId || (difficulty !== 1 && difficulty !== 2 && difficulty !== 3))) {
+        const status = await examBankStatus(sql, requestedExam);
+        if (!status.ready) {
+          return res.status(200).json({
+            configured: true,
+            exam: requestedExam,
+            ready: false,
+            distinct: status.distinct,
+            total: 0,
+            offset,
+            questions: [],
+          });
+        }
         const examRows = await sql`
           SELECT id, content_key, pool_key, payload
           FROM bank_questions
@@ -156,16 +181,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           LIMIT ${limit}
           OFFSET ${offset}
         `;
-        const examTotal = await sql`
-          SELECT COUNT(*)::int AS count
-          FROM bank_questions
-          WHERE track = ${requestedExam}
-            AND id LIKE 'xq:%'
-        `;
         return res.status(200).json({
           configured: true,
           exam: requestedExam,
-          total: Number(examTotal[0]?.count ?? 0),
+          ready: true,
+          distinct: status.distinct,
+          total: status.total,
           offset,
           questions: examRows.map((row) => ({
             id: String(row.id),
@@ -182,6 +203,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const serveTrack = examBankFor(track) ?? track;
       const examOnly = Boolean(examBankFor(track));
+      if (examOnly) {
+        const status = await examBankStatus(sql, serveTrack);
+        if (!status.ready) {
+          return res.status(200).json({
+            configured: true,
+            exam: serveTrack,
+            ready: false,
+            distinct: status.distinct,
+            total: 0,
+            offset,
+            questions: [],
+          });
+        }
+      }
       const totalRows = examOnly
         ? await sql`
             SELECT COUNT(*)::int AS count
