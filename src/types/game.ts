@@ -120,6 +120,7 @@ export interface BossProfile {
 export interface SetReviewItem {
   id: string;
   prompt: string;
+  formula?: string;
   kidAnswer: string;
   correctAnswer: string;
   isCorrect: boolean;

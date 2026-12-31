@@ -36,6 +36,7 @@ export function reviewFromQuestion(
   return {
     id: `${questionKey(question)}-${selectedIndex}`,
     prompt: question.prompt,
+    ...(question.formula ? { formula: question.formula } : {}),
     kidAnswer: question.options[selectedIndex] ?? 'I left this blank',
     correctAnswer: question.options[question.correctIndex] ?? '',
     isCorrect: selectedIndex === question.correctIndex,
@@ -44,6 +45,37 @@ export function reviewFromQuestion(
     chapterId: question.chapterId,
     conceptIds: conceptsForQuestion(question).map((concept) => concept.id),
   };
+}
+
+export function reviewQuestionText(item: Pick<SetReviewItem, 'prompt' | 'formula'>): string {
+  const formula = item.formula?.trim();
+  if (!formula) return item.prompt;
+  const plain = formula
+    .replace(/\\text\{([^}]*)\}/g, '$1')
+    .replace(/\\times/g, '×')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1/$2')
+    .replace(/\\quad/g, ' ')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain ? `${item.prompt} ${plain}` : item.prompt;
+}
+
+export function labReviewPrompt(puzzle: LabPuzzle): string {
+  if (puzzle.kind === 'chem-balance') {
+    const start = formatChemEquation(
+      puzzle,
+      puzzle.terms.map(() => 1)
+    );
+    return `${puzzle.title}. ${puzzle.subtitle}. Starting equation: ${start}.`.trim();
+  }
+  if (puzzle.kind === 'physics-force') {
+    return `${puzzle.title}. ${puzzle.scenario}`.trim();
+  }
+  if (puzzle.kind === 'rupee-shop') {
+    return `${puzzle.title}. Buy the ${puzzle.itemName} for exactly ₹${puzzle.targetRupees}.`;
+  }
+  return `${puzzle.title}. ${puzzle.instruction} “${puzzle.sourceSentence}”`;
 }
 
 export function formatChemEquation(puzzle: ChemLabPuzzle, coeffs: number[]): string {
@@ -93,7 +125,7 @@ export function reviewFromLabCheck(
   const subject = labSubject(puzzle);
   return {
     id: `${puzzle.id}-${kidAnswer}-${isCorrect ? 'ok' : 'miss'}`,
-    prompt: puzzle.title,
+    prompt: labReviewPrompt(puzzle),
     kidAnswer,
     correctAnswer,
     isCorrect,
@@ -164,6 +196,7 @@ function isReviewItem(value: unknown): value is SetReviewItem {
   return (
     typeof item.id === 'string' &&
     typeof item.prompt === 'string' &&
+    (item.formula === undefined || typeof item.formula === 'string') &&
     typeof item.kidAnswer === 'string' &&
     typeof item.correctAnswer === 'string' &&
     typeof item.isCorrect === 'boolean'
@@ -175,6 +208,7 @@ function normalizeReviewItem(item: SetReviewItem): SetReviewItem {
   return {
     id: item.id,
     prompt: item.prompt,
+    ...(typeof item.formula === 'string' && item.formula.trim() ? { formula: item.formula } : {}),
     kidAnswer: item.kidAnswer,
     correctAnswer: item.correctAnswer,
     isCorrect: item.isCorrect,

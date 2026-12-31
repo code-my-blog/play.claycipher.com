@@ -43,7 +43,7 @@ function itemConcepts(item: SetReviewItem): string[] {
   return conceptsForQuestion({
     subject: item.subject,
     chapterId: item.chapterId,
-    prompt: item.prompt,
+    prompt: `${item.prompt} ${item.formula ?? ''}`.trim(),
     explanation: '',
   }).map((concept) => concept.id);
 }

@@ -1,4 +1,4 @@
-import { Flame, Save, Settings, Star, Trophy } from 'lucide-react';
+import { Flame, Network, Save, Settings, Star, Trophy } from 'lucide-react';
 import { ART } from '../assets/art';
 import { rankHudLabel } from '../engine/ranks';
 import { getLevelFromXp } from '../engine/storage';
@@ -9,6 +9,7 @@ interface TopHudProps {
   onOpenSettings: (tab?: 'preferences' | 'settings') => void;
   onOpenPreferences: () => void;
   onOpenAchievements: () => void;
+  onOpenKnowledgeGraph: () => void;
 }
 
 const MODE_TITLES: Record<GameModeId, string> = {
@@ -19,7 +20,7 @@ const MODE_TITLES: Record<GameModeId, string> = {
   exam: 'Exam Prep',
 };
 
-export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchievements }: TopHudProps) {
+export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchievements, onOpenKnowledgeGraph }: TopHudProps) {
   const { level } = getLevelFromXp(progress.xp);
   const isGuest = !progress.onboarded || progress.playerName === 'Astro Explorer';
 
@@ -60,6 +61,17 @@ export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchi
           </button>
           <button id="hud-score-btn" type="button" className="stat-chip" title="Score and progress" aria-label="Open achievements from score" onClick={onOpenAchievements}>
             <Trophy size={14} color="#0057ff" /> {progress.overallScore?.points ?? progress.overallScore?.correct ?? progress.totalCorrect}
+          </button>
+          <button
+            id="hud-knowledge-btn"
+            type="button"
+            className="btn btn-sm"
+            title="My knowledge graph"
+            aria-label="Open my knowledge graph"
+            onClick={onOpenKnowledgeGraph}
+          >
+            <Network size={15} />
+            <span>Knowledge</span>
           </button>
 
           <button

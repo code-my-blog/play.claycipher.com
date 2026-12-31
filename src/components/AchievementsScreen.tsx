@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { dayKey, itemsOnDay } from '../engine/calendarDay';
+import { DayCalendar } from './DayCalendar';
 import { CHAPTER_MAP, SUBJECT_META } from '../engine/curriculum';
 import { CONCEPTS } from '../engine/mastery';
 import {
@@ -15,9 +17,10 @@ import {
 } from '../engine/progressReport';
 import { gradeFromPercent } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
-import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
+import { formatSetDate, formatSetScore, MODE_LABELS, reviewQuestionText } from '../engine/setHistory';
 import { formatElapsed } from '../engine/setTimer';
 import type { PlayerProgress, SubjectId } from '../types/game';
+import { ReviewQuestion } from './ReviewQuestion';
 
 export type AchievementsView =
   | { kind: 'overview' }
@@ -37,12 +40,16 @@ interface AchievementsScreenProps {
   progress: PlayerProgress;
   startAt?: AchievementsView;
   onClose: () => void;
+  onOpenFinishedSets?: () => void;
 }
 
-export function AchievementsScreen({ progress, startAt, onClose }: AchievementsScreenProps) {
+export function AchievementsScreen({ progress, startAt, onClose, onOpenFinishedSets }: AchievementsScreenProps) {
   const report = useMemo(() => buildProgressReport(progress), [progress]);
   const [view, setView] = useState<AchievementsView>(startAt ?? { kind: 'overview' });
   const [trail, setTrail] = useState<AchievementsView[]>([]);
+  const [historyDay, setHistoryDay] = useState<string | null>(null);
+  const historySets = itemsOnDay(progress.completedSets ?? [], (set) => set.finishedAt, historyDay);
+  const historyMarkedDays = [...new Set((progress.completedSets ?? []).map((set) => dayKey(set.finishedAt)))];
 
   function open(next: AchievementsView) {
     setTrail((current) => [...current, view]);
@@ -147,7 +154,9 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
               </ol>
             )}
             <h3>My finished sets</h3>
-            <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
+            <button type="button" className="btn btn-sm" onClick={() => (onOpenFinishedSets ? onOpenFinishedSets() : open({ kind: 'history' }))}>
+              Open my finished sets
+            </button>
           </>
         )}
 
@@ -213,7 +222,9 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
               ))}
             </div>
             <h3>My set history</h3>
-            <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
+            <button type="button" className="btn btn-sm" onClick={() => (onOpenFinishedSets ? onOpenFinishedSets() : open({ kind: 'history' }))}>
+              Open my finished sets
+            </button>
           </>
         )}
 
@@ -233,7 +244,11 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
           <>
             <h2>My set history</h2>
             <p className="achievements-copy">I can open a finished set and see every question, my answer, and the right answer. {REVIEW_SCORE_COPY}</p>
-            <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
+            <DayCalendar markedDays={historyMarkedDays} selectedDay={historyDay} onSelectDay={setHistoryDay} />
+            <SetList
+              sets={report.sets.filter((set) => historySets.some((item) => item.id === set.id))}
+              onOpen={(setId) => open({ kind: 'set', setId })}
+            />
           </>
         )}
 
@@ -266,7 +281,7 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
             </p>
             <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>
             <article className={`end-set-item ${question.isCorrect ? 'right' : 'wrong'}`}>
-              <p className="end-set-prompt">{question.prompt}</p>
+              <ReviewQuestion item={question} />
               <p>
                 <strong>My answer:</strong> {question.kidAnswer}
               </p>
@@ -434,7 +449,7 @@ function QuestionList({
           {rows.map((row) => (
             <button key={`${row.setId}-${row.index}`} type="button" className={`achievements-row ${row.item.isCorrect ? 'right' : 'wrong'}`} onClick={() => onOpen(row)}>
               <strong>
-                {row.item.isCorrect ? 'I got this right' : 'I got this wrong'} • {row.item.prompt}
+                {row.item.isCorrect ? 'I got this right' : 'I got this wrong'} • {reviewQuestionText(row.item)}
               </strong>
               <span>
                 My answer: {row.item.kidAnswer} • The right answer: {row.item.correctAnswer}

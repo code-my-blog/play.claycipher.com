@@ -48,6 +48,8 @@ interface SetupModalProps {
   onResetPreferences: () => void;
   onRestoreMilestone: (milestoneId: string) => void;
   onOpenCompletedSet: (setId: string) => void;
+  onOpenFinishedSets: () => void;
+  onOpenMilestones: () => void;
   onClose: () => void;
   onOpenPrivacy: () => void;
 }
@@ -76,6 +78,8 @@ export function SetupModal({
   onResetPreferences,
   onRestoreMilestone,
   onOpenCompletedSet,
+  onOpenFinishedSets,
+  onOpenMilestones,
   onClose,
   onOpenPrivacy,
 }: SetupModalProps) {
@@ -94,6 +98,8 @@ export function SetupModal({
   const [restoreMsg, setRestoreMsg] = useState('');
   const [confirmPreferenceReset, setConfirmPreferenceReset] = useState(false);
   const [pendingMilestoneId, setPendingMilestoneId] = useState<string | null>(null);
+  const [setsOpen, setSetsOpen] = useState(false);
+  const [milestonesOpen, setMilestonesOpen] = useState(false);
 
   const { level, currentXp, nextLevelXp } = getLevelFromXp(progress.xp);
   const selectedTracks = tracksFromProgress(progress);
@@ -801,72 +807,100 @@ export function SetupModal({
               </div>
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Finished sets</div>
-              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                I save each finished lab, orbit, boss fight, revision, or exam set with its date, score, and every answer. Opening a saved set is only a review, and it does not change your cumulative score.
-              </p>
-              {(progress.completedSets ?? []).length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>You haven&apos;t finished a set with me yet. Finish a lab or question set, and I&apos;ll save the first one.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-                  {(progress.completedSets ?? []).map((set) => (
-                    <div key={set.id} className="milestone-card">
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '14px' }}>{set.title}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          {MODE_LABELS[set.mode]} • {formatSetDate(set.finishedAt)} • {formatSetScore(set.score)}
+            <div className="report-fold">
+              <button
+                type="button"
+                className="report-fold-toggle"
+                aria-expanded={setsOpen}
+                onClick={() => setSetsOpen((open) => !open)}
+              >
+                Finished sets • {(progress.completedSets ?? []).length}
+              </button>
+              {setsOpen ? (
+                <>
+                  <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                    I save each finished lab, orbit, boss fight, revision, or exam set with its date, score, and every answer. Opening a saved set is only a review, and it does not change your cumulative score.
+                  </p>
+                  <button type="button" className="btn btn-sm" onClick={onOpenFinishedSets}>
+                    Open finished sets
+                  </button>
+                  {(progress.completedSets ?? []).length === 0 ? (
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 10 }}>You haven&apos;t finished a set with me yet. Finish a lab or question set, and I&apos;ll save the first one.</div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                      {(progress.completedSets ?? []).slice(0, 3).map((set) => (
+                        <div key={set.id} className="milestone-card">
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: '14px' }}>{set.title}</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                              {MODE_LABELS[set.mode]} • {formatSetDate(set.finishedAt)} • {formatSetScore(set.score)}
+                            </div>
+                          </div>
+                          <button type="button" className="btn btn-sm" onClick={() => onOpenCompletedSet(set.id)}>
+                            Open set
+                          </button>
                         </div>
-                      </div>
-                      <button type="button" className="btn btn-sm" onClick={() => onOpenCompletedSet(set.id)}>
-                        Open set
-                      </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
+                  )}
+                </>
+              ) : null}
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Saved milestones</div>
-              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                I save a milestone when you set or change preferences, finish a game or revision round, or reach Streak master on a topic. If you restore one, I put preferences and play progress back to that saved point.
-              </p>
-              {(progress.milestones ?? []).length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No milestones yet. Play with me or save preferences, and I&apos;ll make the first one.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {(progress.milestones ?? []).map((milestone) => (
-                    <div key={milestone.id} className="milestone-card">
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '14px' }}>{milestone.label}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                          {new Date(milestone.savedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+            <div className="report-fold">
+              <button
+                type="button"
+                className="report-fold-toggle"
+                aria-expanded={milestonesOpen}
+                onClick={() => setMilestonesOpen((open) => !open)}
+              >
+                Saved milestones • {(progress.milestones ?? []).length}
+              </button>
+              {milestonesOpen ? (
+                <>
+                  <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                    I save a milestone when you set or change preferences, finish a game or revision round, or reach Streak master on a topic. If you restore one, I put preferences and play progress back to that saved point.
+                  </p>
+                  <button type="button" className="btn btn-sm" onClick={onOpenMilestones}>
+                    Open saved milestones
+                  </button>
+                  {(progress.milestones ?? []).length === 0 ? (
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 10 }}>No milestones yet. Play with me or save preferences, and I&apos;ll make the first one.</div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+                      {(progress.milestones ?? []).slice(0, 3).map((milestone) => (
+                        <div key={milestone.id} className="milestone-card">
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: '14px' }}>{milestone.label}</div>
+                            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                              {new Date(milestone.savedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+                            </div>
+                          </div>
+                          {pendingMilestoneId === milestone.id ? (
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <button type="button" className="btn btn-sm btn-coral" onClick={() => onRestoreMilestone(milestone.id)}>
+                                Yes, restore
+                              </button>
+                              <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(null)}>
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(milestone.id)}>
+                              Restore
+                            </button>
+                          )}
                         </div>
-                      </div>
-                      {pendingMilestoneId === milestone.id ? (
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" className="btn btn-sm btn-coral" onClick={() => onRestoreMilestone(milestone.id)}>
-                            Yes, restore
-                          </button>
-                          <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(null)}>
-                            Cancel
-                          </button>
-                        </div>
-                      ) : (
-                        <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(milestone.id)}>
-                          Restore
-                        </button>
-                      )}
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-              {pendingMilestoneId && (
-                <p style={{ margin: '8px 0 0', fontSize: '13px', fontWeight: 700 }}>
-                  Restore this milestone? I&apos;ll put preferences and play progress back to that saved point.
-                </p>
-              )}
+                  )}
+                  {pendingMilestoneId && (
+                    <p style={{ margin: '8px 0 0', fontSize: '13px', fontWeight: 700 }}>
+                      Restore this milestone? I&apos;ll put preferences and play progress back to that saved point.
+                    </p>
+                  )}
+                </>
+              ) : null}
             </div>
           </div>
         )}

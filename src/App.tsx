@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AchievementsScreen } from './components/AchievementsScreen';
 import { EndOfSetScreen } from './components/EndOfSetScreen';
+import { FinishedSetsScreen } from './components/FinishedSetsScreen';
 import { GamePanel } from './components/GamePanel';
+import { KnowledgeGraphScreen } from './components/KnowledgeGraphScreen';
+import { MilestonesScreen } from './components/MilestonesScreen';
 import { formatScore } from './engine/scoring';
 import { LandingScreen } from './components/LandingScreen';
 import { ModePickScreen } from './components/ModePickScreen';
@@ -36,6 +39,7 @@ import {
 } from './engine/storage';
 import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
 import { appendCompletedSet } from './engine/setHistory';
+import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
 import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from './types/game';
 
 function isNativeApp(): boolean {
@@ -54,6 +58,10 @@ export function App() {
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [historySetId, setHistorySetId] = useState<string | null>(null);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [archiveRoute, setArchiveRoute] = useState<ArchiveRoute | null>(() =>
+    typeof window === 'undefined' ? null : readArchiveRoute()
+  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [compactLayout, setCompactLayout] = useState(() => isCompactPlayLayout());
   const [cloudConfigured, setCloudConfigured] = useState(false);
@@ -66,6 +74,28 @@ export function App() {
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
   }, []);
+
+  useEffect(() => {
+    const syncRoute = () => setArchiveRoute(readArchiveRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  function openArchive(route: ArchiveRoute) {
+    window.history.pushState({}, '', archivePath(route));
+    setArchiveRoute(route);
+    setModalTab(null);
+    setAchievementsOpen(false);
+  }
+
+  function closeArchive() {
+    window.history.pushState({}, '', '/');
+    setArchiveRoute(null);
+  }
 
   const panelVisible = panelOpen && !progress.focusMode;
 
@@ -235,6 +265,7 @@ export function App() {
   function handleRestoreMilestone(milestoneId: string) {
     setProgress((prev) => restoreMilestone(prev, milestoneId) ?? prev);
     setModalTab(null);
+    closeArchive();
   }
 
   function handleSetComplete(set: CompletedSet) {
@@ -284,6 +315,7 @@ export function App() {
         onOpenSettings={(tab = 'settings') => setModalTab(tab)}
         onOpenPreferences={() => setModalTab('preferences')}
         onOpenAchievements={() => setAchievementsOpen(true)}
+        onOpenKnowledgeGraph={() => setKnowledgeOpen(true)}
       />
 
       {!progress.focusMode && (
@@ -292,7 +324,7 @@ export function App() {
           type="button"
           className="game-panel-line"
           aria-expanded={panelVisible}
-          aria-controls="game-panel-popup"
+          aria-controls={compactLayout ? 'game-panel-popup' : 'game-panel-sidebar'}
           onClick={() => setPanelOpen((open) => !open)}
         >
           {panelVisible
@@ -301,7 +333,7 @@ export function App() {
         </button>
       )}
 
-      <div className="play-layout play-layout-single">
+      <div className={`play-layout ${panelVisible && !compactLayout ? '' : 'play-layout-single'}`}>
       <main className="container">
         <PlayMenu
           mode={progress.mode}
@@ -384,9 +416,19 @@ export function App() {
           <RevisionMode path="exam" {...revisionProps} modeScore={progress.modeScores['mode:exam']} />
         )}
       </main>
+      {panelVisible && !compactLayout && (
+        <div id="game-panel-sidebar" className="game-panel-sidebar">
+          <GamePanel
+            progress={progress}
+            onOpenSet={(setId) => {
+              setHistorySetId(setId);
+            }}
+          />
+        </div>
+      )}
       </div>
 
-      {panelVisible && (
+      {panelVisible && compactLayout && (
         <div
           id="game-panel-popup"
           className="game-panel-popup"
@@ -420,12 +462,38 @@ export function App() {
             setModalTab(null);
             setHistorySetId(setId);
           }}
+          onOpenFinishedSets={() => openArchive('finished-sets')}
+          onOpenMilestones={() => openArchive('milestones')}
           onClose={() => setModalTab(null)}
           onOpenPrivacy={() => setPrivacyOpen(true)}
         />
       )}
 
-      {achievementsOpen && <AchievementsScreen progress={progress} onClose={() => setAchievementsOpen(false)} />}
+      {achievementsOpen && (
+        <AchievementsScreen
+          progress={progress}
+          onClose={() => setAchievementsOpen(false)}
+          onOpenFinishedSets={() => openArchive('finished-sets')}
+        />
+      )}
+
+      {knowledgeOpen && <KnowledgeGraphScreen progress={progress} onClose={() => setKnowledgeOpen(false)} />}
+
+      {archiveRoute === 'finished-sets' && (
+        <FinishedSetsScreen
+          progress={progress}
+          onOpenSet={(setId) => setHistorySetId(setId)}
+          onClose={closeArchive}
+        />
+      )}
+
+      {archiveRoute === 'milestones' && (
+        <MilestonesScreen
+          progress={progress}
+          onRestoreMilestone={handleRestoreMilestone}
+          onClose={closeArchive}
+        />
+      )}
 
       {historySet && (
         <div className="preference-screen set-history-overlay" role="dialog" aria-modal="true" aria-label="Saved set review">

@@ -5,8 +5,11 @@ import {
   buildCompletedSet,
   mergeCompletedSets,
   normalizeCompletedSets,
+  reviewFromLabCheck,
   reviewFromQuestion,
+  reviewQuestionText,
 } from './setHistory';
+import type { ChemLabPuzzle, SentenceLabPuzzle } from '../types/game';
 import { restoreMilestone, appendMilestone } from './milestones';
 import type { QuizQuestion } from '../types/game';
 
@@ -36,6 +39,79 @@ describe('finished set archive', () => {
     expect(right.subject).toBe('physics');
     expect(right.chapterId).toBe('ch-e-force');
     expect(right.conceptIds).toContain('kinetic-energy');
+  });
+
+  it('keeps the full question text, including the formula, with the kid answer and the correct answer', () => {
+    const algebra: QuizQuestion = {
+      ...question,
+      id: 'q-algebra',
+      subject: 'math',
+      prompt: 'Solve for x:',
+      formula: '4x + 3 = 23',
+      options: ['x = 5', 'x = 4', 'x = 6', 'x = 8'],
+    };
+    const review = reviewFromQuestion(algebra, 0);
+    expect(review.prompt).toBe('Solve for x:');
+    expect(review.formula).toBe('4x + 3 = 23');
+    expect(review.kidAnswer).toBe('x = 5');
+    expect(review.correctAnswer).toBe('x = 5');
+    expect(reviewQuestionText(review)).toContain('Solve for x:');
+    expect(reviewQuestionText(review)).toContain('4x + 3 = 23');
+    const archived = buildCompletedSet({
+      id: 'set-formula',
+      mode: 'sprint',
+      title: 'Orbit Sprint • Random Mix',
+      items: [review],
+    });
+    expect(normalizeCompletedSets([archived])[0].items[0].formula).toBe('4x + 3 = 23');
+  });
+
+  it('stores the full lab question, not only the lab title', () => {
+    const puzzle: SentenceLabPuzzle = {
+      id: 'lab-voice',
+      kind: 'english-forge',
+      title: 'Voice Transformer',
+      instruction: 'Tap the tiles in order to rewrite in Passive Voice:',
+      sourceSentence: 'Aryabhata calculated pi.',
+      wordBank: ['Pi', 'was', 'calculated', 'by', 'Aryabhata.'],
+      expectedTokens: ['Pi', 'was', 'calculated', 'by', 'Aryabhata.'],
+      grades: [6, 8],
+      boards: ['cbse'],
+      hint: 'Start with the object.',
+      explanation: 'The object becomes the subject.',
+    };
+    const review = reviewFromLabCheck(puzzle, 'Pi was calculated by Aryabhata.', 'Pi was calculated by Aryabhata.', true);
+    expect(review.prompt).toContain('Voice Transformer');
+    expect(review.prompt).toContain('Passive Voice');
+    expect(review.prompt).toContain('Aryabhata calculated pi.');
+    expect(review.kidAnswer).toBe('Pi was calculated by Aryabhata.');
+    expect(review.correctAnswer).toBe('Pi was calculated by Aryabhata.');
+  });
+
+  it('stores the chemistry lab equation with the lab title', () => {
+    const puzzle: ChemLabPuzzle = {
+      id: 'lab-chem-water',
+      kind: 'chem-balance',
+      title: 'Rocket Fuel Synthesis',
+      subtitle: 'Balance Hydrogen + Oxygen to form Water',
+      grades: [7, 12],
+      boards: ['cbse'],
+      terms: [
+        { formula: 'H₂', name: 'Hydrogen', side: 'L', atoms: { H: 2 } },
+        { formula: 'O₂', name: 'Oxygen', side: 'L', atoms: { O: 2 } },
+        { formula: 'H₂O', name: 'Water', side: 'R', atoms: { H: 2, O: 1 } },
+      ],
+      solution: [2, 1, 2],
+      hint: 'Balance oxygen first.',
+      explanation: '2 H₂ + 1 O₂ → 2 H₂O',
+    };
+    const review = reviewFromLabCheck(puzzle, '2 H₂ + 1 O₂ → 2 H₂O', '2 H₂ + 1 O₂ → 2 H₂O', true);
+    expect(review.prompt).toContain('Rocket Fuel Synthesis');
+    expect(review.prompt).toContain('Balance Hydrogen + Oxygen to form Water');
+    expect(review.prompt).toContain('H₂');
+    expect(review.prompt).toContain('H₂O');
+    expect(review.kidAnswer).toBe('2 H₂ + 1 O₂ → 2 H₂O');
+    expect(review.correctAnswer).toBe('2 H₂ + 1 O₂ → 2 H₂O');
   });
 
   it('keeps a finished set on the device save and merges cloud history without dropping either set', () => {

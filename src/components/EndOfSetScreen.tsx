@@ -7,6 +7,7 @@ import { OPEN_PLAY_COPY, REVIEW_SCORE_COPY } from '../engine/progressReport';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { formatElapsed } from '../engine/setTimer';
 import type { CompletedSet } from '../types/game';
+import { ReviewQuestion } from './ReviewQuestion';
 
 interface EndOfSetScreenProps {
   set: CompletedSet;
@@ -46,7 +47,7 @@ export function EndOfSetScreen({ set, overallScore, readOnly = false, actions, o
               <strong>Question {index + 1}</strong>
               <span>{item.isCorrect ? 'I got this right' : 'I got this wrong'}</span>
             </div>
-            <p className="end-set-prompt">{item.prompt}</p>
+            <ReviewQuestion item={item} />
             <p>
               <strong>My answer:</strong> {item.kidAnswer}
             </p>
