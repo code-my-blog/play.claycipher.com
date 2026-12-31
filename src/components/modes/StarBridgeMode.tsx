@@ -11,13 +11,17 @@ import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { bossMission } from '../../engine/story';
+import { useMissionGate } from '../../engine/storyHooks';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
+import { HintReveal } from '../HintReveal';
 import { MathText } from '../MathText';
 import { SessionStopBar } from '../SessionStopBar';
+import { MissionBrief } from '../MissionBrief';
 import { SetTimer } from '../SetTimer';
 
 interface StarBridgeModeProps {
@@ -139,6 +143,7 @@ export function StarBridgeMode({
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('bridge-start');
   const [loadedBattleKey, setLoadedBattleKey] = useState(battleKey);
+  const { showMission, startSet } = useMissionGate(`${battleKey}:${timerKey}`);
 
   const activeBossIdx = loadedBattleKey !== battleKey ? 0 : bossIdx;
   const boss = BOSS_ROSTER[activeBossIdx];
@@ -450,14 +455,24 @@ export function StarBridgeMode({
 
         {/* Battle Log */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <SetTimer timed={timedSets} active={!setDone} resetKey={timerKey} />
+          <SetTimer timed={timedSets} active={!setDone && !showMission} resetKey={timerKey} />
         </div>
+        {!showMission && (
         <div className={`feedback-banner ${isVictory ? 'success' : ''}`} style={{ marginTop: 0, marginBottom: 16 }}>
           <strong>{isVictory ? 'You won: ' : 'I say: '}</strong>
           {battleLog}
         </div>
+        )}
 
-        {setDone && finishedSet ? (
+        {showMission && !setDone ? (
+          <MissionBrief
+            {...bossMission(boss.id, boss.name)}
+            onStart={() => {
+              startedAtRef.current = Date.now();
+              startSet();
+            }}
+          />
+        ) : setDone && finishedSet ? (
           <div className={isVictory ? 'boss-victory' : ''}>
             {isVictory ? (
               <>
@@ -509,11 +524,7 @@ export function StarBridgeMode({
               onAccept={() => setShowHint(true)}
             />
 
-            {showHint && (
-              <div className="feedback-banner" style={{ marginBottom: 12 }}>
-                <strong>Here&apos;s a hint:</strong> {currentQ.hint}
-              </div>
-            )}
+            {showHint && <HintReveal hint={currentQ.hint} />}
 
             <div className="options-grid" style={{ marginTop: 12 }}>
               {currentQ.options.map((opt, idx) => (

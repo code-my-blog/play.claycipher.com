@@ -11,6 +11,7 @@ import { ModePickScreen } from './components/ModePickScreen';
 import { PlayMenu } from './components/PlayMenu';
 import { PreferenceScreen } from './components/PreferenceScreen';
 import { PrivacyScreen } from './components/PrivacyScreen';
+import { RankMap } from './components/RankMap';
 import { SetupModal } from './components/SetupModal';
 import { TopHud } from './components/TopHud';
 import { LabDeckMode } from './components/modes/LabDeckMode';
@@ -45,6 +46,7 @@ import { isPerpetualSession, resolveSessionQuestionCount, sessionHudLabel } from
 import { appendCompletedSet } from './engine/setHistory';
 import { prepareReadyPool } from './engine/readyPool';
 import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
+import { StoryProvider } from './engine/storyContext';
 import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from './types/game';
 
 function isNativeApp(): boolean {
@@ -330,6 +332,7 @@ export function App() {
   };
 
   return (
+    <StoryProvider storyOn={!progress.focusMode}>
     <div className={`app-shell ${progress.focusMode ? 'focus-mode' : ''} ${compactLayout ? 'compact-play' : 'wide-play'}`} data-theme={progress.theme}>
       {!progress.landingSeen && (
         <LandingScreen onContinue={() => updateProgress({ landingSeen: true })} onOpenPrivacy={() => setPrivacyOpen(true)} />
@@ -365,6 +368,8 @@ export function App() {
             : `My play • ${sessionHudLabel(progress)} • ${formatScore(progress.overallScore)} • streak ${progress.streak}`}
         </button>
       )}
+
+      {playStarted && !progress.focusMode ? <RankMap rankId={progress.rankId} /> : null}
 
       <div className={`play-layout ${panelVisible && !compactLayout ? '' : 'play-layout-single'}`}>
       <main className="container">
@@ -560,6 +565,7 @@ export function App() {
         <p className="app-copyright">© 2026 Clay Cipher. AstroBubby.</p>
       )}
     </div>
+    </StoryProvider>
   );
 }
 

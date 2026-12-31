@@ -26,11 +26,15 @@ import type {
   SetReviewItem,
   SubjectId,
 } from '../../types/game';
+import { labMission } from '../../engine/story';
+import { useMissionGate } from '../../engine/storyHooks';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { PostSetActions } from '../PostSetActions';
 import { SessionStopBar } from '../SessionStopBar';
+import { HintReveal } from '../HintReveal';
+import { MissionBrief } from '../MissionBrief';
 import { SetTimer } from '../SetTimer';
 import { TrackNotReady } from '../TrackNotReady';
 
@@ -107,6 +111,7 @@ export function LabDeckMode({
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('lab-start');
+  const { showMission, startSet } = useMissionGate(timerKey);
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
   const sessionKey = `${grade}:${questionCount}:${perpetual ? 'p' : 'f'}:${focusSubjects.join(',')}:${(curriculumTracks ?? []).join(',')}`;
   const [loadedSessionKey, setLoadedSessionKey] = useState(sessionKey);
@@ -216,7 +221,7 @@ export function LabDeckMode({
           onSelect={chooseLab}
         />
 
-        {!finishedSet && (
+        {!finishedSet && !showMission && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
               Lab {sessionProgressLabel(labSolved ? Math.max(0, labsDone - 1) : labsDone, questionCount, perpetual)}
@@ -225,9 +230,17 @@ export function LabDeckMode({
           </div>
         )}
 
-        {!finishedSet && <SessionStopBar perpetual={perpetual} answered={labsDone} onStop={handleStop} />}
+        {!finishedSet && !showMission && <SessionStopBar perpetual={perpetual} answered={labsDone} onStop={handleStop} />}
 
-        {finishedSet ? (
+        {showMission && !finishedSet ? (
+          <MissionBrief
+            {...labMission(activeLab)}
+            onStart={() => {
+              startedAtRef.current = Date.now();
+              startSet();
+            }}
+          />
+        ) : finishedSet ? (
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
@@ -503,11 +516,13 @@ function ChemBalancerWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -656,11 +671,13 @@ function ForceBalanceWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -808,11 +825,13 @@ function RupeeMarketWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -942,11 +961,13 @@ function SentenceForgeWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}

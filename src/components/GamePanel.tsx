@@ -2,6 +2,7 @@ import { Flame, Star, Trophy } from 'lucide-react';
 import { BOSS_ROSTER } from '../engine/curriculum';
 import { GRADE_BAND_COPY, rankProgress } from '../engine/ranks';
 import { sessionLengthLabel, sessionRankCopy } from '../engine/sessionLength';
+import { currentPlaceCopy } from '../engine/story';
 import { formatScore } from '../engine/scoring';
 import { formatSetScore } from '../engine/setHistory';
 import type { PlayerProgress } from '../types/game';
@@ -39,6 +40,7 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
             : 'I reached my top rank'}
         </p>
         <p className="game-panel-note">{kidRankCopy(progress)}</p>
+        <p className="game-panel-note">{currentPlaceCopy(progress.rankId)}</p>
       </section>
       <div className="game-panel-stats">
         <div>

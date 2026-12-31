@@ -11,13 +11,17 @@ import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { chapterMission } from '../../engine/story';
+import { useMissionGate } from '../../engine/storyHooks';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
+import { HintReveal } from '../HintReveal';
 import { MathText } from '../MathText';
 import { SessionStopBar } from '../SessionStopBar';
+import { MissionBrief } from '../MissionBrief';
 import { SetTimer } from '../SetTimer';
 
 interface OrbitSprintModeProps {
@@ -120,6 +124,7 @@ export function OrbitSprintMode({
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('orbit-start');
   const [loadedRoundKey, setLoadedRoundKey] = useState(roundKey);
+  const { showMission, startSet } = useMissionGate(`${roundKey}:${timerKey}`);
 
   if (loadedRoundKey !== roundKey) {
     setLoadedRoundKey(roundKey);
@@ -144,6 +149,7 @@ export function OrbitSprintMode({
     setRoundDone(false);
     setPracticeOnly(false);
     setFinishedSet(null);
+    setTimerKey(`orbit-${roundKey}`);
   }
 
   useEffect(() => {
@@ -337,7 +343,15 @@ export function OrbitSprintMode({
               background: 'var(--bg-elevated)',
             }}
           >
-            {roundDone && finishedSet ? (
+            {showMission && !roundDone ? (
+              <MissionBrief
+                {...chapterMission(activeChapterId, activeChapter?.title)}
+                onStart={() => {
+                  startedAtRef.current = Date.now();
+                  startSet();
+                }}
+              />
+            ) : roundDone && finishedSet ? (
               <EndOfSetScreen
                 set={finishedSet}
                 overallScore={overallScore}
@@ -369,7 +383,7 @@ export function OrbitSprintMode({
                     {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {sessionProgressLabel(idx, questionCount, perpetual)}
                   </span>
                   <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-                    <SetTimer timed={timedSets} active={!roundDone} resetKey={timerKey} />
+                    <SetTimer timed={timedSets} active={!roundDone && !showMission} resetKey={timerKey} />
                     <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
                       <Flame size={13} /> {roundCombo}x Combo
                     </span>
@@ -424,11 +438,7 @@ export function OrbitSprintMode({
                   onAccept={() => setShowHint(true)}
                 />
 
-                {showHint && selectedOpt === null && (
-                  <div className="feedback-banner">
-                    <strong>Here&apos;s a hint:</strong> {currentQ.hint}
-                  </div>
-                )}
+                {showHint && selectedOpt === null && <HintReveal hint={currentQ.hint} />}
 
                 {selectedOpt !== null && (
                   <div className={`feedback-banner ${selectedOpt === currentQ.correctIndex ? 'success' : 'error'}`}>

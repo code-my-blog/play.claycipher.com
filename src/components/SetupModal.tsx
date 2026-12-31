@@ -317,8 +317,8 @@ export function SetupModal({
               id="pref-focus"
               label="Focus"
               checked={Boolean(progress.focusMode)}
-              onLabel="On"
-              offLabel="Off"
+              onLabel="Story off"
+              offLabel="Story on"
               onChange={(next) => onUpdate({ focusMode: next })}
             />
 
