@@ -322,7 +322,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Focus mode</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Hide the game panel, and I&apos;ll give the quiz the whole screen. Turn it back on here when you want to see your score, bosses, and last finished set.
+                Hide the game panel, and I&apos;ll give the quiz the whole screen. Streak celebrations stay quiet here, with the same lights and no sound. Turn it back on here when you want to see your score, bosses, and last finished set.
               </div>
               <div className="preference-chip-row">
                 <button

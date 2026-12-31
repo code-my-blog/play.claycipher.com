@@ -40,6 +40,9 @@ import {
   saveProgress,
 } from './engine/storage';
 import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
+import { celebrationSoundAllowed, streakReachedCelebration } from './engine/streakCelebration';
+import { playStreakCelebrationSound } from './engine/streakSound';
+import { StreakCelebration, type StreakCelebrationBurst } from './components/StreakCelebration';
 import { appendCompletedSet } from './engine/setHistory';
 import { prepareReadyPool } from './engine/readyPool';
 import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
@@ -57,6 +60,7 @@ function isCompactPlayLayout(): boolean {
 
 export function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
+  const [celebration, setCelebration] = useState<StreakCelebrationBurst | null>(null);
   const [modalTab, setModalTab] = useState<'preferences' | 'settings' | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [historySetId, setHistorySetId] = useState<string | null>(null);
@@ -70,6 +74,7 @@ export function App() {
   const [cloudConfigured, setCloudConfigured] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const syncTimer = useRef<number | null>(null);
+  const seenStreak = useRef(progress.streak);
   const bankGrade = progress.grade;
   const bankDifficulty = progress.difficulty;
   const bankMode = progress.curriculumMode;
@@ -183,6 +188,23 @@ export function App() {
       return appendMilestone(next, 'preferences', `Preferences saved • ${preferenceSummary(next)}`);
     });
   }
+
+  useEffect(() => {
+    const previous = seenStreak.current;
+    seenStreak.current = progress.streak;
+    if (!streakReachedCelebration(previous, progress.streak)) return;
+    const quiet = !celebrationSoundAllowed({
+      focusMode: progress.focusMode,
+      soundEnabled: progress.soundEnabled,
+    });
+    if (!quiet) playStreakCelebrationSound();
+    setCelebration({
+      id: Date.now(),
+      streak: progress.streak,
+      rankName: rankProgress(progress).current.name,
+      quiet,
+    });
+  }, [progress]);
 
   function handleAnswer(
     subject: SubjectId,
@@ -338,6 +360,7 @@ export function App() {
         onOpenAchievements={() => setAchievementsOpen(true)}
         onOpenKnowledgeGraph={() => setKnowledgeOpen(true)}
       />
+      <StreakCelebration burst={celebration} streak={progress.streak} onDone={() => setCelebration(null)} />
 
       {!progress.focusMode && (
         <button

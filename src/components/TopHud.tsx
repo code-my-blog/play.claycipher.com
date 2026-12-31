@@ -3,6 +3,7 @@ import { ART } from '../assets/art';
 import { rankHudLabel } from '../engine/ranks';
 import { getLevelFromXp } from '../engine/storage';
 import type { GameModeId, PlayerProgress } from '../types/game';
+import { StreakConstellationTrail } from './StreakCelebration';
 
 interface TopHudProps {
   progress: PlayerProgress;
@@ -53,6 +54,7 @@ export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchi
           <button id="hud-streak-btn" type="button" className="stat-chip" title="Streak and progress" aria-label="Open achievements from streak" onClick={onOpenAchievements}>
             <Flame size={14} color="#ff4d4f" fill="#ff4d4f" /> {progress.streak}
           </button>
+          <StreakConstellationTrail streak={progress.streak} />
           <button id="hud-fire-btn" type="button" className="stat-chip fire-chip" title="Fire and progress" aria-label="Open achievements from fire" onClick={onOpenAchievements}>
             <span className="fire-meter" aria-hidden="true">
               <span className="fire-meter-fill" style={{ width: `${Math.max(0, Math.min(100, progress.fire ?? 0))}%` }} />
