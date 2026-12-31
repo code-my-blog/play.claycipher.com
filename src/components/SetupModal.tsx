@@ -22,7 +22,8 @@ import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
 import { normalizePromotionBar } from '../engine/promotion';
-import type { DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import type { GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { DifficultySlider } from './DifficultySlider';
 import { PromotionBarPicker } from './PromotionBarPicker';
 
 const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
@@ -52,11 +53,6 @@ interface SetupModalProps {
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const DIFFICULTIES: { id: DifficultyId; label: string }[] = [
-  { id: 1, label: 'Easy' },
-  { id: 2, label: 'Medium' },
-  { id: 3, label: 'Challenge' },
-];
 
 export function SetupModal({
   initialTab,
@@ -314,18 +310,13 @@ export function SetupModal({
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
                 After each answer, I make the next question harder or easier. If you change this, I start over from this point.
               </div>
-              <div className="difficulty-grid">
-                {DIFFICULTIES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`lab-pick-card ${progress.difficulty === item.id ? 'active' : ''}`}
-                    onClick={() => onUpdate({ difficulty: item.id, adaptiveLevels: {}, preferencesSet: true, preferencesCleared: false })}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <DifficultySlider
+                id="preferences-starting-difficulty"
+                value={progress.difficulty}
+                onChange={(difficulty) =>
+                  onUpdate({ difficulty, adaptiveLevels: {}, preferencesSet: true, preferencesCleared: false })
+                }
+              />
             </div>
 
             <div>
