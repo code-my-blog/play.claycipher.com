@@ -422,7 +422,7 @@ export function OrbitSprintMode({
                     <Lightbulb size={15} /> Hint
                   </button>
 
-                  {selectedOpt !== null && (
+                  {selectedOpt !== null && selectedOpt !== currentQ.correctIndex && (
                     <button type="button" className="btn btn-primary" onClick={handleNext}>
                       {idx + 1 >= deck.length ? 'Finish Orbit' : 'Next Question'} <ArrowRight size={16} />
                     </button>
