@@ -1,7 +1,7 @@
 import { Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
-import { LAB_PUZZLES } from '../../engine/questionBank';
+import { labsForGrade } from '../../engine/labBank';
 import { formatScore, type ScoreBucket } from '../../engine/scoring';
 import {
   buildCompletedSet,
@@ -59,22 +59,24 @@ export function LabDeckMode({
 }: LabDeckModeProps) {
   // Show every lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
-    return [...LAB_PUZZLES].sort((a, b) => {
-      const aMatch = grade >= a.grades[0] && grade <= a.grades[1] ? 0 : 1;
-      const bMatch = grade >= b.grades[0] && grade <= b.grades[1] ? 0 : 1;
-      if (aMatch !== bMatch) return aMatch - bMatch;
+    return [...labsForGrade(grade)].sort((a, b) => {
+      const aDone = completedLabs.includes(a.id) ? 1 : 0;
+      const bDone = completedLabs.includes(b.id) ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
       const aFocus = focusSubjects.includes(LAB_KIND_LABELS[a.kind].subject) ? 0 : 1;
       const bFocus = focusSubjects.includes(LAB_KIND_LABELS[b.kind].subject) ? 0 : 1;
       return aFocus - bFocus;
     });
-  }, [grade, focusSubjects]);
+  }, [grade, focusSubjects, completedLabs]);
 
-  const [selectedId, setSelectedId] = useState<string>(orderedLabs[0].id);
+  const unusedLabs = orderedLabs.filter((lab) => !completedLabs.includes(lab.id));
+  const [selectedId, setSelectedId] = useState<string>((unusedLabs[0] ?? orderedLabs[0]).id);
   const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('lab-start');
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
+  const nextUnusedLab = unusedLabs.find((lab) => lab.id !== activeLab.id) ?? unusedLabs[0];
 
   useEffect(() => {
     startedAtRef.current = Date.now();
@@ -143,9 +145,19 @@ export function LabDeckMode({
             set={finishedSet}
             overallScore={overallScore}
             actions={
-              <button type="button" className="btn btn-primary" onClick={() => chooseLab(activeLab.id)}>
-                Try this lab again
-              </button>
+              nextUnusedLab && nextUnusedLab.id !== activeLab.id ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => chooseLab(nextUnusedLab.id)}
+                >
+                  Next unused lab
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={() => chooseLab(activeLab.id)}>
+                  Try this lab again
+                </button>
+              )
             }
           />
         ) : (

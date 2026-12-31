@@ -39,3 +39,4 @@ astrobubby-plans-and-artifacts.zip
 *.sln
 *.sw?
 .vercel
+.env*.local

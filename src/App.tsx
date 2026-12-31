@@ -18,6 +18,7 @@ import { OrbitSprintMode } from './components/modes/OrbitSprintMode';
 import { RevisionMode } from './components/modes/RevisionMode';
 import { StarBridgeMode } from './components/modes/StarBridgeMode';
 import { fetchCloudSession, syncProgressToCloud, type CloudUser } from './engine/cloudSync';
+import { syncQuestionBank } from './engine/questionBankStore';
 import { CHAPTER_MAP } from './engine/curriculum';
 import {
   appendMilestone,
@@ -39,6 +40,7 @@ import {
 } from './engine/storage';
 import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
 import { appendCompletedSet } from './engine/setHistory';
+import { prepareReadyPool } from './engine/readyPool';
 import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
 import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from './types/game';
 
@@ -67,6 +69,11 @@ export function App() {
   const [cloudConfigured, setCloudConfigured] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const syncTimer = useRef<number | null>(null);
+  const bankGrade = progress.grade;
+  const bankDifficulty = progress.difficulty;
+  const bankMode = progress.curriculumMode;
+  const bankTracks = progress.curriculumTracks;
+  const bankSubjects = progress.focusSubjects;
 
   useEffect(() => {
     const update = () => setCompactLayout(isCompactPlayLayout());
@@ -107,6 +114,19 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [panelVisible]);
+
+  useEffect(() => {
+    let active = true;
+    void syncQuestionBank(progress).then((result) => {
+      if (!active || !result.configured) return;
+      setProgress((prev) => prepareReadyPool(prev));
+    });
+    return () => {
+      active = false;
+    };
+    // The bank sync reads the latest saved class, difficulty, subjects, and tracks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bankGrade, bankDifficulty, bankMode, bankTracks, bankSubjects]);
 
   useEffect(() => {
     let active = true;

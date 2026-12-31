@@ -136,7 +136,7 @@ export function loadProgress(): PlayerProgress {
       focusMode: Boolean(parsed.focusMode),
       timedSets: Boolean(parsed.timedSets),
       adaptiveLevels: parsed.adaptiveLevels ?? {},
-      seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-2000) : [],
+      seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-10000) : [],
       lastQuestionKey: parsed.lastQuestionKey ?? null,
       fire: typeof parsed.fire === 'number' ? parsed.fire : 0,
       mastery: parsed.mastery ?? {},

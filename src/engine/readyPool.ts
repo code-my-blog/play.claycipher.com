@@ -4,6 +4,7 @@ import {
   FAR_ALONG_ANSWERED,
   FAR_ALONG_READY_SIZE,
   PERFECT_READY_SIZE,
+  POOL_CAPACITY,
   STARTER_READY_SIZE,
   clampDifficulty,
   conceptsForPool,
@@ -13,6 +14,7 @@ import {
   sharedQuestionId,
   type PoolQuery,
 } from './questionPools';
+import { questionContentKey } from './questionContent';
 import { ensureSharedQuestion, getSharedQuestion, hydrateSharedQuestionPool } from './sharedQuestionPool';
 import './generators';
 
@@ -133,13 +135,14 @@ export function prepareReadyPool(progress: PlayerProgress): PlayerProgress {
   let guard = 0;
   while (ready.length < target && queries.length > 0 && guard < target * 8) {
     const query = queries[guard % queries.length];
-    const index = (seed + cursor) % 320;
+    const index = (seed + cursor) % POOL_CAPACITY;
     const id = sharedQuestionId(query, index);
     cursor += 1;
     guard += 1;
     if (seen.has(id) || ready.includes(id)) continue;
     const question = ensureSharedQuestion(query, index);
     if (!question) continue;
+    if (seen.has(questionContentKey(question))) continue;
     ready.push(question.id);
   }
   const next: PlayerProgress = {

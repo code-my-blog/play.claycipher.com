@@ -6,6 +6,7 @@ import {
   sharedQuestionId,
   type PoolQuery,
 } from './questionPools';
+import { questionContentKey } from './questionContent';
 
 export interface SharedQuestionRecord {
   id: string;
@@ -176,7 +177,7 @@ export function takeUnseenFromPool(
     if (seen.has(id)) continue;
     const question = ensureSharedQuestion(query, index);
     if (!question) continue;
-    if (seen.has(question.id)) continue;
+    if (seen.has(question.id) || seen.has(questionContentKey(question))) continue;
     return question;
   }
   return null;

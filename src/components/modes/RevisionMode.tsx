@@ -1,8 +1,9 @@
 import { BookOpen, GraduationCap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
 import { CHAPTER_MAP, getChaptersFor, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { CONCEPTS } from '../../engine/mastery';
+import { conceptsForPool } from '../../engine/questionPools';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
 import { type ScoreBucket } from '../../engine/scoring';
@@ -74,7 +75,9 @@ export function RevisionMode({
   const [topicKind, setTopicKind] = useState<TopicKind>('concept');
   const [subject, setSubject] = useState<SubjectId>(focusSubjects[0] ?? getSubjectsForGrade(grade)[0]);
   const [chapterId, setChapterId] = useState<string | null>(null);
-  const [conceptId, setConceptId] = useState<string>('kinetic-energy');
+  const [conceptId, setConceptId] = useState<string>(
+    () => conceptsForPool(focusSubjects[0] ?? getSubjectsForGrade(grade)[0], grade)[0] ?? 'number-sense'
+  );
   const [examSubjects, setExamSubjects] = useState<SubjectId[]>(
     focusSubjects.length > 0 ? focusSubjects : getSubjectsForGrade(grade)
   );
@@ -97,6 +100,9 @@ export function RevisionMode({
     () => CONCEPTS.filter((concept) => subjectsForGrade.includes(concept.subject) || concept.subject === 'science'),
     [subjectsForGrade]
   );
+  const activeConceptId = concepts.some((concept) => concept.id === conceptId)
+    ? conceptId
+    : (concepts[0]?.id ?? conceptsForPool(subjectsForGrade[0], sessionGrade)[0] ?? conceptId);
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
   const blockedRef = useRef(blockedKeys);
@@ -138,10 +144,10 @@ export function RevisionMode({
       };
     }
     if (topicKind === 'concept') {
-      const concept = CONCEPTS.find((item) => item.id === conceptId);
+      const concept = CONCEPTS.find((item) => item.id === activeConceptId);
       return {
         subject: concept?.subject,
-        conceptId,
+        conceptId: activeConceptId,
         count: roundCount,
         seenKeys,
         lastKey: lastQuestionKey,
@@ -165,6 +171,7 @@ export function RevisionMode({
 
   function startRound() {
     const picked = buildTrackedQuestionDeck(sessionGrade, board, sessionOptions());
+    if (picked.deck.length === 0) return;
     setDeck(picked.deck);
     setIdx(0);
     setSelectedOpt(null);
@@ -222,14 +229,10 @@ export function RevisionMode({
       return;
     }
     const used = deck.map(questionKey);
-    const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
-      subject: currentQ?.subject,
-      chapterId: currentQ?.chapterId,
-    });
     const followUp = buildTrackedQuestionDeck(sessionGrade, board, {
       ...sessionOptions(used),
       count: 1,
-      difficulty: target,
+      difficulty,
     });
     if (followUp.deck[0]) {
       setDeck((prev) => {
@@ -258,7 +261,7 @@ export function RevisionMode({
     path === 'exam'
       ? 'Exam revision'
       : topicKind === 'concept'
-        ? CONCEPTS.find((item) => item.id === conceptId)?.label ?? 'Concept revision'
+        ? CONCEPTS.find((item) => item.id === activeConceptId)?.label ?? 'Concept revision'
         : topicKind === 'chapter'
           ? CHAPTER_MAP.find((item) => item.id === chapterId)?.title ?? 'Chapter revision'
           : SUBJECT_META[subject].label;
@@ -305,6 +308,7 @@ export function RevisionMode({
               setChapterId(null);
               setExamSubjects(getSubjectsForGrade(item));
               setSubject(getSubjectsForGrade(item)[0]);
+              setConceptId(conceptsForPool(getSubjectsForGrade(item)[0], item)[0] ?? 'number-sense');
             }}
           />
 
@@ -353,8 +357,8 @@ export function RevisionMode({
                 <ChoiceToggle
                   id="revise-concept-toggle-btn"
                   label="Concept"
-                  valueLabel={concepts.find((concept) => concept.id === conceptId)?.label ?? 'Choose a concept'}
-                  selectedId={conceptId}
+                  valueLabel={concepts.find((concept) => concept.id === activeConceptId)?.label ?? 'Choose a concept'}
+                  selectedId={activeConceptId}
                   options={concepts.map((concept) => ({ id: concept.id, label: concept.label }))}
                   onSelect={setConceptId}
                 />
@@ -386,7 +390,18 @@ export function RevisionMode({
     );
   }
 
-  if (!currentQ) return null;
+  if (!currentQ) {
+    return (
+      <section className="game-card" aria-label="Revision needs another topic">
+        <div className="game-card-body">
+          <p>I could not find a fresh question for that topic yet. Pick another subject, chapter, or concept and I will try again.</p>
+          <button type="button" className="btn btn-primary" onClick={() => { setStarted(false); setDeck([]); }}>
+            Choose another topic with me
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="game-card" aria-label={heading}>

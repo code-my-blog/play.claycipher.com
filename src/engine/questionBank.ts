@@ -1,6 +1,7 @@
 import type { BoardTrack, Grade, LabPuzzle, QuizQuestion } from '../types/game';
 import { EXTRA_QUESTIONS } from './questionBankExtra';
 import { pickQuestionDeck, registerCuratedQuestions, type QuestionPickOptions } from './questionPicker';
+import { stampQuestionTags } from './questionTags';
 
 /**
  * Curated Indian K-12 question bank spanning CBSE/AISSE/AISSCE, ICSE/ISC,
@@ -415,7 +416,7 @@ export const CURATED_QUESTIONS: QuizQuestion[] = [
   ...EXTRA_QUESTIONS,
 ];
 
-registerCuratedQuestions(CURATED_QUESTIONS);
+registerCuratedQuestions(CURATED_QUESTIONS.map((question) => stampQuestionTags(question)));
 
 /**
  * Interactive Mini-Labs for Lab Deck Mode across all classes (1–12).

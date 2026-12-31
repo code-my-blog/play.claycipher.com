@@ -1,7 +1,7 @@
 import { Lightbulb, RotateCcw, Shield, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
-import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
 import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
@@ -177,18 +177,13 @@ export function StarBridgeMode({
 
   function advanceAfterHit() {
     const used = deck.map(questionKey);
-    const subject = subjectFilter === 'all' ? currentQ?.subject : subjectFilter;
-    const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
-      subject,
-      chapterId: currentQ?.chapterId,
-    });
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: subjectFilter === 'all' ? undefined : subjectFilter,
       count: 1,
       seenKeys: Array.from(new Set([...blockedRef.current, ...used])),
       lastKey: lastQuestionKey,
       focusSubjects: subjectFilter === 'all' ? focusSubjects : undefined,
-      difficulty: target,
+      difficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
       ...trackOptions,

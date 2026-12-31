@@ -8,7 +8,10 @@ import {
 import { generateProceduralQuestion } from './generators';
 import { CONCEPTS, conceptsForQuestion } from './mastery';
 import { currentKidQuestionState } from './readyPool';
-import { getSharedQuestion } from './sharedQuestionPool';
+import { getSharedQuestion, listSharedQuestions } from './sharedQuestionPool';
+import { conceptsForPool, defaultConceptId, poolKeyFor } from './questionPools';
+import { questionContentKey, questionSeen } from './questionContent';
+import { stampQuestionTags } from './questionTags';
 
 let curatedQuestions: QuizQuestion[] = [];
 
@@ -140,23 +143,10 @@ export function pickQuestionDeck(
       matchesConcept(question) &&
       matchesSubjects(question)
   );
-  const pool =
-    curated.length >= 2
-      ? curated
-      : curatedQuestions.filter((question) => {
-          const nearGrade = Math.abs(grade - question.grades[0]) <= 3 || Math.abs(grade - question.grades[1]) <= 3;
-          const inSub = !(options.subject ?? concept?.subject) || question.subject === (options.subject ?? concept?.subject);
-          return (
-            nearGrade &&
-            inSub &&
-            questionMatchesTracks(question, tracks) &&
-            matchesConcept(question) &&
-            matchesSubjects(question)
-          );
-        });
+  const pool = curated;
 
   const hardUnseen = options.hardUnseen !== false;
-  const unseen = pool.filter((question) => !seen.has(questionKey(question)));
+  const unseen = pool.filter((question) => !questionSeen(question, seen, questionKey(question)));
   const source = unseen.length > 0 ? unseen : hardUnseen ? [] : pool;
   const ranked = shuffle(source).sort(
     (a, b) =>
@@ -166,25 +156,27 @@ export function pickQuestionDeck(
 
   const deck: QuizQuestion[] = [];
   const used = new Set<string>();
+  const kid = currentKidQuestionState();
+  const subjects = proceduralSubjects(grade, options.subject ?? concept?.subject, options.focusSubjects);
+  const preferredFor = (_subject: SubjectId) => options.difficulty;
 
   const tryPush = (question: QuizQuestion | null, allowSeen = false) => {
     if (!question || deck.length >= count) return;
     if (!questionMatchesTracks(question, tracks)) return;
-    const tagged = options.chapterId && !question.chapterId ? { ...question, chapterId: options.chapterId } : question;
+    if (!(grade >= question.grades[0] && grade <= question.grades[1])) return;
+    const withChapter = options.chapterId && !question.chapterId ? { ...question, chapterId: options.chapterId } : question;
+    const tagged = stampQuestionTags(withChapter);
     const key = questionKey(tagged);
-    if (used.has(key)) return;
-    if (!allowSeen && seen.has(key)) return;
+    const content = questionContentKey(tagged);
+    const expected = preferredFor(tagged.subject);
+    if (used.has(key) || used.has(content)) return;
+    if (!allowSeen && questionSeen(tagged, seen, key)) return;
+    if (expected != null && tagged.difficulty !== expected) return;
     if (lastKey && key === lastKey && (unseen.length > 1 || pool.length > 1 || deck.length > 0)) return;
     deck.push(shuffleOptions(tagged));
     used.add(key);
+    used.add(content);
   };
-
-  const kid = currentKidQuestionState();
-  const subjects = proceduralSubjects(grade, options.subject ?? concept?.subject, options.focusSubjects);
-  const preferredFor = (subject: SubjectId) =>
-    (options.chapterId ? options.adaptiveLevels?.[`chapter:${options.chapterId}`] : undefined) ??
-    options.adaptiveLevels?.[`subject:${subject}`] ??
-    options.difficulty;
 
   const takeForTrack = (track: CurriculumTrackId, subject: SubjectId, offset: number) => {
     const readyId = kid.readyQuestionIds.find((id) => {
@@ -201,6 +193,31 @@ export function pickQuestionDeck(
     if (readyId) {
       tryPush(getSharedQuestion(readyId));
       return;
+    }
+
+    const preferred = (preferredFor(subject) ?? 1) as DifficultyId;
+    const conceptIds = options.conceptId
+      ? [options.conceptId]
+      : concept?.id
+        ? [concept.id]
+        : conceptsForPool(subject, grade);
+    for (const conceptId of conceptIds.length > 0 ? conceptIds : [defaultConceptId(subject, grade, options.chapterId)]) {
+      const shared = listSharedQuestions(
+        poolKeyFor({ conceptId, subject, grade, difficulty: preferred, track })
+      ).find((row) => {
+        const question = row.question;
+        return (
+          matchesFilters(question, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
+          matchesConcept(question) &&
+          matchesSubjects(question) &&
+          !used.has(questionKey(question)) &&
+          !questionSeen(question, seen, questionKey(question))
+        );
+      });
+      if (shared) {
+        tryPush(shared.question);
+        return;
+      }
     }
 
     const curatedForTrack = ranked.find(
@@ -276,7 +293,10 @@ export function pickQuestionDeck(
   }
 
   const nextSeen = [...seen];
-  for (const question of deck) nextSeen.push(questionKey(question));
+  for (const question of deck) {
+    nextSeen.push(questionKey(question));
+    nextSeen.push(questionContentKey(question));
+  }
 
   return {
     deck,

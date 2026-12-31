@@ -1,7 +1,7 @@
 import { ArrowRight, Flame, Lightbulb, Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
-import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
 import { getChaptersFor, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
@@ -147,10 +147,7 @@ export function OrbitSprintMode({
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: chapterId ? undefined : focusSubjects,
-      difficulty: resolveAdaptiveDifficulty(adaptiveLevels, difficulty, {
-        subject: ch?.subject,
-        chapterId: ch?.id,
-      }),
+      difficulty,
       adaptiveLevels,
       hardUnseen: true,
       ...trackOptions,
@@ -207,10 +204,6 @@ export function OrbitSprintMode({
   }
 
   function pickAdaptiveFollowUp(extraSeen: string[]) {
-    const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
-      subject: activeChapter?.subject ?? currentQ?.subject,
-      chapterId: activeChapterId ?? currentQ?.chapterId,
-    });
     return buildTrackedQuestionDeck(grade, board, {
       subject: activeChapter?.subject,
       chapterId: activeChapter?.id,
@@ -218,7 +211,7 @@ export function OrbitSprintMode({
       seenKeys: Array.from(new Set([...blockedRef.current, ...extraSeen])),
       lastKey: lastQuestionKey,
       focusSubjects: activeChapterId ? undefined : focusSubjects,
-      difficulty: target,
+      difficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
       ...trackOptions,

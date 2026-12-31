@@ -3,7 +3,7 @@ import { isCurriculumTrackId } from './curriculumSelection';
 import { CONCEPTS } from './mastery';
 
 /** Distinct generated items a single pool key can hold. Items are created only when first needed. */
-export const POOL_CAPACITY = 320;
+export const POOL_CAPACITY = 1600;
 
 export const STARTER_READY_SIZE = 12;
 export const FAR_ALONG_READY_SIZE = 36;

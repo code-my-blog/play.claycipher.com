@@ -30,6 +30,8 @@ export interface QuizQuestion {
   id: string;
   subject: SubjectId;
   chapterId?: string;
+  /** Concept tag used by the shared bank. Required on newly stored questions. */
+  conceptId?: string;
   grades: [Grade, Grade];
   boards: CurriculumTrackId[];
   prompt: string;

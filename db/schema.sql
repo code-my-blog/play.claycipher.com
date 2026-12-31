@@ -17,3 +17,19 @@ CREATE TABLE IF NOT EXISTS player_progress (
 
 CREATE INDEX IF NOT EXISTS idx_explorer_accounts_lower_username
   ON explorer_accounts (lower(username));
+
+CREATE TABLE IF NOT EXISTS bank_questions (
+  id TEXT PRIMARY KEY,
+  content_key TEXT UNIQUE NOT NULL,
+  pool_key TEXT NOT NULL,
+  grade SMALLINT NOT NULL,
+  subject TEXT NOT NULL,
+  concept_id TEXT NOT NULL,
+  difficulty SMALLINT NOT NULL,
+  track TEXT NOT NULL,
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_bank_questions_serve
+  ON bank_questions (grade, subject, concept_id, difficulty, track);

@@ -1,0 +1,169 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { applyNativeCors, handleNativePreflight } from './_auth.js';
+import { ensureSchema, getSql, isDbConfigured } from './_db.js';
+
+const SUBJECTS = new Set(['math', 'science', 'physics', 'chemistry', 'biology', 'english']);
+const TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
+
+interface StoredQuestion {
+  id: string;
+  contentKey: string;
+  poolKey: string;
+  grade: number;
+  subject: string;
+  conceptId: string;
+  difficulty: number;
+  track: string;
+  question: Record<string, unknown>;
+}
+
+function asInt(value: unknown): number | null {
+  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isInteger(parsed) ? parsed : null;
+}
+
+function isStoredQuestion(value: unknown): value is StoredQuestion {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<StoredQuestion>;
+  if (typeof row.id !== 'string' || row.id.length < 3 || row.id.length > 180) return false;
+  if (typeof row.contentKey !== 'string' || !row.contentKey.startsWith('qc:')) return false;
+  if (typeof row.poolKey !== 'string' || row.poolKey.length < 3 || row.poolKey.length > 120) return false;
+  if (!asInt(row.grade) || row.grade! < 1 || row.grade! > 12) return false;
+  if (typeof row.subject !== 'string' || !SUBJECTS.has(row.subject)) return false;
+  if (typeof row.conceptId !== 'string' || row.conceptId.length < 2) return false;
+  if (row.difficulty !== 1 && row.difficulty !== 2 && row.difficulty !== 3) return false;
+  if (typeof row.track !== 'string' || !TRACKS.has(row.track)) return false;
+  const question = row.question;
+  if (!question || typeof question !== 'object') return false;
+  if (typeof question.prompt !== 'string' || !Array.isArray(question.options)) return false;
+  if (typeof question.correctIndex !== 'number') return false;
+  if (question.conceptId !== row.conceptId) return false;
+  if (question.difficulty !== row.difficulty) return false;
+  if (question.subject !== row.subject) return false;
+  const grades = question.grades;
+  if (!Array.isArray(grades) || grades.length !== 2) return false;
+  if (row.grade! < Number(grades[0]) || row.grade! > Number(grades[1])) return false;
+  return true;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handleNativePreflight(req, res)) return;
+  applyNativeCors(req, res);
+
+  if (!isDbConfigured()) {
+    return res.status(200).json({ configured: false, questions: [], counts: [] });
+  }
+
+  try {
+    await ensureSchema();
+    const sql = getSql();
+
+    if (req.method === 'GET') {
+      const grade = asInt(req.query.grade);
+      const subject = typeof req.query.subject === 'string' ? req.query.subject : '';
+      const conceptId = typeof req.query.conceptId === 'string' ? req.query.conceptId : '';
+      const difficulty = asInt(req.query.difficulty);
+      const track = typeof req.query.track === 'string' ? req.query.track : '';
+      const limit = Math.min(Math.max(asInt(req.query.limit) ?? 40, 1), 80);
+      const offset = Math.max(asInt(req.query.offset) ?? 0, 0);
+
+      if (req.query.counts === '1') {
+        const rows = await sql`
+          SELECT grade, subject, COUNT(*)::int AS count
+          FROM bank_questions
+          GROUP BY grade, subject
+          ORDER BY grade, subject
+        `;
+        return res.status(200).json({
+          configured: true,
+          counts: rows.map((row) => ({
+            grade: Number(row.grade),
+            subject: String(row.subject),
+            count: Number(row.count),
+          })),
+        });
+      }
+
+      if (!grade || !SUBJECTS.has(subject) || !conceptId || (difficulty !== 1 && difficulty !== 2 && difficulty !== 3) || !TRACKS.has(track)) {
+        return res.status(400).json({ error: 'Missing grade, subject, concept, difficulty, or track' });
+      }
+
+      const totalRows = await sql`
+        SELECT COUNT(*)::int AS count
+        FROM bank_questions
+        WHERE grade = ${grade}
+          AND subject = ${subject}
+          AND concept_id = ${conceptId}
+          AND difficulty = ${difficulty}
+          AND track = ${track}
+      `;
+      const rows = await sql`
+        SELECT id, content_key, pool_key, payload
+        FROM bank_questions
+        WHERE grade = ${grade}
+          AND subject = ${subject}
+          AND concept_id = ${conceptId}
+          AND difficulty = ${difficulty}
+          AND track = ${track}
+        ORDER BY created_at ASC
+        LIMIT ${limit}
+        OFFSET ${offset}
+      `;
+      return res.status(200).json({
+        configured: true,
+        total: Number(totalRows[0]?.count ?? 0),
+        offset,
+        questions: rows.map((row) => ({
+          id: String(row.id),
+          contentKey: String(row.content_key),
+          poolKey: String(row.pool_key),
+          question: row.payload,
+        })),
+      });
+    }
+
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+      const incoming = Array.isArray(body.questions) ? body.questions.filter(isStoredQuestion).slice(0, 40) : [];
+      let stored = 0;
+      let reused = 0;
+      for (const row of incoming) {
+        const existing = await sql`
+          SELECT id FROM bank_questions
+          WHERE content_key = ${row.contentKey} OR id = ${row.id}
+          LIMIT 1
+        `;
+        if (existing.length > 0) {
+          reused += 1;
+          continue;
+        }
+        const inserted = await sql`
+          INSERT INTO bank_questions (
+            id, content_key, pool_key, grade, subject, concept_id, difficulty, track, payload
+          )
+          VALUES (
+            ${row.id},
+            ${row.contentKey},
+            ${row.poolKey},
+            ${row.grade},
+            ${row.subject},
+            ${row.conceptId},
+            ${row.difficulty},
+            ${row.track},
+            ${JSON.stringify(row.question)}::jsonb
+          )
+          ON CONFLICT (content_key) DO NOTHING
+          RETURNING id
+        `;
+        if (inserted.length > 0) stored += 1;
+        else reused += 1;
+      }
+      return res.status(200).json({ configured: true, stored, reused });
+    }
+
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (err) {
+    console.error('Questions API error:', err);
+    return res.status(500).json({ error: 'Question bank unavailable' });
+  }
+}
