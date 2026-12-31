@@ -1,0 +1,430 @@
+import { Check, Cloud, CloudOff, Copy, LogOut, RotateCcw, Upload, X } from 'lucide-react';
+import { useState } from 'react';
+import { loginCloudAccount, logoutCloudAccount, registerCloudAccount, type CloudUser } from '../engine/cloudSync';
+import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
+import { getLevelFromXp } from '../engine/storage';
+import type { BoardTrack, Grade, PlayerProgress, SubjectId } from '../types/game';
+
+interface SetupModalProps {
+  initialTab: 'profile' | 'class' | 'stats';
+  progress: PlayerProgress;
+  cloudConfigured: boolean;
+  cloudUser: CloudUser | null;
+  onCloudAuthChange: (user: CloudUser | null, remoteProgress?: Partial<PlayerProgress> | null) => void;
+  onUpdate: (patch: Partial<PlayerProgress>) => void;
+  onImportState: (imported: PlayerProgress) => void;
+  onReset: () => void;
+  onClose: () => void;
+}
+
+const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const BOARDS: BoardTrack[] = ['combined', 'cbse', 'icse', 'telangana'];
+
+export function SetupModal({
+  initialTab,
+  progress,
+  cloudConfigured,
+  cloudUser,
+  onCloudAuthChange,
+  onUpdate,
+  onImportState,
+  onReset,
+  onClose,
+}: SetupModalProps) {
+  const [tab, setTab] = useState<'profile' | 'class' | 'stats'>(initialTab);
+  const [nameInput, setNameInput] = useState(progress.playerName);
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [parentEmail, setParentEmail] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [restoreCode, setRestoreCode] = useState('');
+  const [restoreMsg, setRestoreMsg] = useState('');
+
+  const { level, currentXp, nextLevelXp } = getLevelFromXp(progress.xp);
+
+  const encodedSaveCode = btoa(
+    unescape(
+      encodeURIComponent(
+        JSON.stringify({
+          playerName: progress.playerName,
+          grade: progress.grade,
+          board: progress.board,
+          theme: progress.theme,
+          mode: progress.mode,
+          xp: progress.xp,
+          stars: progress.stars,
+          bestStreak: progress.bestStreak,
+          completedChapters: progress.completedChapters,
+          completedLabs: progress.completedLabs,
+          defeatedBosses: progress.defeatedBosses,
+        })
+      )
+    )
+  );
+
+  function handleSaveProfile() {
+    const cleaned = nameInput.trim() || 'Astro Explorer';
+    onUpdate({ playerName: cleaned, onboarded: true });
+  }
+
+  async function handleCloudSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthMsg(null);
+    if (authMode === 'register') {
+      const res = await registerCloudAccount(
+        username,
+        password,
+        { ...progress, playerName: username.trim() || progress.playerName, onboarded: true },
+        parentEmail
+      );
+      setAuthBusy(false);
+      if (!res.ok || !res.user) {
+        setAuthMsg({ kind: 'err', text: res.error || 'Could not create account.' });
+        return;
+      }
+      onCloudAuthChange(res.user, null);
+      setAuthMsg({ kind: 'ok', text: `Account @${res.user.username} created! Progress will sync automatically.` });
+      setPassword('');
+    } else {
+      const res = await loginCloudAccount(username, password);
+      setAuthBusy(false);
+      if (!res.ok || !res.user) {
+        setAuthMsg({ kind: 'err', text: res.error || 'Invalid credentials.' });
+        return;
+      }
+      onCloudAuthChange(res.user, res.progress);
+      setAuthMsg({ kind: 'ok', text: `Welcome back, @${res.user.username}! Saved progress loaded.` });
+      setPassword('');
+    }
+  }
+
+  async function handleLogout() {
+    await logoutCloudAccount();
+    onCloudAuthChange(null, null);
+    setAuthMsg({ kind: 'ok', text: 'Signed out. You can still play freely as a guest!' });
+  }
+
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(encodedSaveCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function handleRestore() {
+    try {
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(restoreCode.trim()))));
+      if (typeof decoded.grade !== 'number' || typeof decoded.xp !== 'number') {
+        throw new Error('Invalid code');
+      }
+      onImportState({ ...progress, ...decoded, onboarded: true });
+      setRestoreMsg('Progress restored successfully!');
+      setRestoreCode('');
+    } catch {
+      setRestoreMsg('Could not read that Save Code. Please check and try again.');
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="AstroBubby Settings">
+      <div className="modal-panel">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>AstroBubby Setup</h2>
+          <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close settings">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${tab === 'class' ? 'btn-active' : ''}`}
+            onClick={() => setTab('class')}
+          >
+            Class &amp; Track
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${tab === 'profile' ? 'btn-active' : ''}`}
+            onClick={() => setTab('profile')}
+          >
+            Account &amp; Save State
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${tab === 'stats' ? 'btn-active' : ''}`}
+            onClick={() => setTab('stats')}
+          >
+            Progress
+          </button>
+        </div>
+
+        {/* TAB 1: CLASS & SYLLABUS TRACK (quietly under the hood) */}
+        {tab === 'class' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>
+                Pick Any Class (Open Play — Switch Anytime)
+              </div>
+              <div className="grade-grid">
+                {GRADES.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`grade-btn ${progress.grade === g ? 'active' : ''}`}
+                    onClick={() => onUpdate({ grade: g })}
+                  >
+                    Class {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>
+                Curriculum Track (Under the Hood)
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {BOARDS.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    className={`lab-pick-card ${progress.board === b ? 'active' : ''}`}
+                    onClick={() => onUpdate({ board: b })}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>{BOARD_LABELS[b].name}</div>
+                    <div style={{ fontSize: '0.76rem', opacity: 0.8 }}>{BOARD_LABELS[b].detail}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: OPTIONAL ACCOUNT / SAVE STATE */}
+        {tab === 'profile' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="feedback-banner" style={{ marginTop: 0 }}>
+              <strong>100% Free Open Play:</strong> Anyone can play every class, lab, and boss at random without signing
+              up or buying anything. Accounts exist purely so you can save and resume your progress across devices.
+            </div>
+
+            {/* Cloud Account Sync (Neon Postgres on Vercel) */}
+            {cloudConfigured ? (
+              <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-ink)', background: 'var(--bg-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '0.9rem' }}>
+                    <Cloud size={16} color="#0057ff" /> Cloud Save Account
+                  </span>
+                  {cloudUser && (
+                    <button type="button" className="btn btn-sm" onClick={handleLogout}>
+                      <LogOut size={14} /> Sign Out
+                    </button>
+                  )}
+                </div>
+
+                {cloudUser ? (
+                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#15803d' }}>
+                    Signed in as <strong>@{cloudUser.username}</strong> — stars, XP, and completed levels sync automatically.
+                  </div>
+                ) : (
+                  <form onSubmit={handleCloudSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${authMode === 'register' ? 'btn-active' : ''}`}
+                        onClick={() => setAuthMode('register')}
+                      >
+                        Create Account
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${authMode === 'login' ? 'btn-active' : ''}`}
+                        onClick={() => setAuthMode('login')}
+                      >
+                        Sign In
+                      </button>
+                    </div>
+
+                    <input
+                      type="text"
+                      required
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="Explorer username (e.g. aarav_star)"
+                      maxLength={24}
+                      style={{ padding: '9px 12px', borderRadius: 10, border: '2px solid var(--border-ink)', fontWeight: 700 }}
+                    />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Password (6+ characters)"
+                      minLength={6}
+                      style={{ padding: '9px 12px', borderRadius: 10, border: '2px solid var(--border-ink)', fontWeight: 700 }}
+                    />
+                    {authMode === 'register' && (
+                      <input
+                        type="email"
+                        value={parentEmail}
+                        onChange={(e) => setParentEmail(e.target.value)}
+                        placeholder="Parent email (optional, recovery only)"
+                        style={{ padding: '9px 12px', borderRadius: 10, border: '1.5px solid var(--border-soft)', fontWeight: 600 }}
+                      />
+                    )}
+                    <button type="submit" className="btn btn-primary" disabled={authBusy}>
+                      {authBusy ? 'Saving...' : authMode === 'register' ? 'Create Save Account' : 'Sign In & Load Progress'}
+                    </button>
+                  </form>
+                )}
+
+                {authMsg && (
+                  <div className={`feedback-banner ${authMsg.kind === 'ok' ? 'success' : 'error'}`} style={{ marginTop: 10 }}>
+                    {authMsg.text}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  <CloudOff size={14} /> Local device save active (Cloud accounts enable automatically once Neon DATABASE_URL is set on Vercel)
+                </div>
+                <div>
+                  <label htmlFor="explorer-name-input" style={{ display: 'block', fontWeight: 800, fontSize: '0.86rem', marginBottom: 6 }}>
+                    Explorer Nickname
+                  </label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      id="explorer-name-input"
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      maxLength={24}
+                      placeholder="e.g. Aarav, Diya, StarPilot"
+                      style={{
+                        flex: 1,
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        border: '2px solid var(--border-ink)',
+                        fontSize: '0.9rem',
+                        fontWeight: 700,
+                      }}
+                    />
+                    <button type="button" className="btn btn-primary" onClick={handleSaveProfile}>
+                      Save Name
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-soft)', background: 'var(--bg-subtle)' }}>
+              <div style={{ fontWeight: 800, fontSize: '0.86rem', marginBottom: 6 }}>
+                Portable Save Code (Works Offline Too)
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="text"
+                  readOnly
+                  value={encodedSaveCode}
+                  style={{
+                    flex: 1,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: '1.5px solid var(--border-soft)',
+                    fontSize: '0.74rem',
+                    fontFamily: 'var(--font-mono)',
+                  }}
+                />
+                <button type="button" className="btn btn-sm btn-accent" onClick={handleCopyCode}>
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+
+              <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+                <input
+                  type="text"
+                  value={restoreCode}
+                  onChange={(e) => setRestoreCode(e.target.value)}
+                  placeholder="Paste a Save Code to restore..."
+                  style={{
+                    flex: 1,
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    border: '1.5px solid var(--border-soft)',
+                    fontSize: '0.78rem',
+                  }}
+                />
+                <button type="button" className="btn btn-sm" onClick={handleRestore}>
+                  <Upload size={14} /> Restore
+                </button>
+              </div>
+              {restoreMsg && <div style={{ marginTop: 8, fontSize: '0.8rem', fontWeight: 700 }}>{restoreMsg}</div>}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: PROGRESS OVERVIEW */}
+        {tab === 'stats' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1rem' }}>
+                  Level {level} • {progress.xp} XP
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  {currentXp} / {nextLevelXp} XP to Level {level + 1} • Best Streak: {progress.bestStreak}
+                </div>
+              </div>
+              <button type="button" className="btn btn-sm btn-coral" onClick={onReset}>
+                <RotateCcw size={14} /> Reset Local
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {(Object.keys(SUBJECT_META) as SubjectId[]).map((sub) => {
+                const st = progress.subjectStats[sub];
+                const pct = st.answered > 0 ? Math.round((st.correct / st.answered) * 100) : 0;
+                return (
+                  <div
+                    key={sub}
+                    style={{
+                      padding: 10,
+                      borderRadius: 10,
+                      border: '2px solid var(--border-soft)',
+                      background: 'var(--bg-subtle)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>{SUBJECT_META[sub].label}</div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                      {st.answered === 0 ? 'Not played yet' : `${st.correct}/${st.answered} correct (${pct}%)`}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div style={{ marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+            Privacy &amp; Kid Safety
+          </a>
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            Done &amp; Play
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

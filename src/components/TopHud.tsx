@@ -1,0 +1,74 @@
+import { Flame, Save, Settings, Star, Trophy } from 'lucide-react';
+import { ART } from '../assets/art';
+import { getLevelFromXp } from '../engine/storage';
+import type { GameModeId, PlayerProgress } from '../types/game';
+
+interface TopHudProps {
+  progress: PlayerProgress;
+  onOpenSettings: (tab?: 'profile' | 'class' | 'stats') => void;
+}
+
+const MODE_TITLES: Record<GameModeId, string> = {
+  lab: 'Lab Deck',
+  sprint: 'Orbit Sprint',
+  bridge: 'Star Bridge',
+};
+
+export function TopHud({ progress, onOpenSettings }: TopHudProps) {
+  const { level } = getLevelFromXp(progress.xp);
+  const isGuest = !progress.onboarded || progress.playerName === 'Astro Explorer';
+
+  return (
+    <header className="top-hud">
+      <div className="container hud-row">
+        <button
+          id="hud-brand-btn"
+          type="button"
+          className="brand-btn"
+          onClick={() => onOpenSettings('class')}
+          title="Change Class or Settings"
+        >
+          <img src={ART.hero} alt="AstroBubby" className="brand-avatar" />
+          <div>
+            <div className="brand-title">AstroBubby • {MODE_TITLES[progress.mode]}</div>
+            <div className="brand-sub">
+              Class {progress.grade} • Level {level}
+            </div>
+          </div>
+        </button>
+
+        <div className="hud-stats">
+          <span className="stat-chip accent" title="Stars earned">
+            <Star size={14} fill="currentColor" /> {progress.stars}
+          </span>
+          <span className="stat-chip" title="Current streak">
+            <Flame size={14} color="#ff4d4f" fill="#ff4d4f" /> {progress.streak}
+          </span>
+          <span className="stat-chip" title="Experience points">
+            <Trophy size={14} color="#0057ff" /> {progress.xp} XP
+          </span>
+
+          <button
+            id="hud-save-account-btn"
+            type="button"
+            className="btn btn-sm btn-blue"
+            onClick={() => onOpenSettings('profile')}
+          >
+            <Save size={14} />
+            <span>{isGuest ? 'Save Progress' : progress.playerName}</span>
+          </button>
+
+          <button
+            id="hud-settings-btn"
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onOpenSettings('class')}
+            aria-label="Open settings and class selector"
+          >
+            <Settings size={15} />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

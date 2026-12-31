@@ -1,0 +1,269 @@
+import { Lightbulb, RotateCcw, Shield, Swords, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ART } from '../../assets/art';
+import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
+import { buildQuestionDeck } from '../../engine/questionBank';
+import type { BoardTrack, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { MathText } from '../MathText';
+
+interface StarBridgeModeProps {
+  grade: Grade;
+  board: BoardTrack;
+  defeatedBosses: string[];
+  onAnswer: (subject: SubjectId, isCorrect: boolean, bonusXp?: number) => void;
+  onBossDefeated: (bossId: string) => void;
+}
+
+export function StarBridgeMode({
+  grade,
+  board,
+  defeatedBosses,
+  onAnswer,
+  onBossDefeated,
+}: StarBridgeModeProps) {
+  const [bossIdx, setBossIdx] = useState(0);
+  const boss = BOSS_ROSTER[bossIdx];
+  const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
+
+  const [heroHp, setHeroHp] = useState(100);
+  const [bossHp, setBossHp] = useState(boss.maxHp);
+  const [deck, setDeck] = useState<QuizQuestion[]>([]);
+  const [qIdx, setQIdx] = useState(0);
+  const [showHint, setShowHint] = useState(false);
+  const [beamKey, setBeamKey] = useState(0);
+  const [heroShake, setHeroShake] = useState(false);
+  const [bossShake, setBossShake] = useState(false);
+  const [battleLog, setBattleLog] = useState(boss.taunt);
+
+  const availableSubjects = getSubjectsForGrade(grade);
+
+  function initBattle(nextBossIdx: number, sub: SubjectId | 'all') {
+    const b = BOSS_ROSTER[nextBossIdx];
+    const fresh = buildQuestionDeck(grade, board, {
+      subject: sub === 'all' ? undefined : sub,
+      count: 10,
+    });
+    setBossIdx(nextBossIdx);
+    setSubjectFilter(sub);
+    setHeroHp(100);
+    setBossHp(b.maxHp);
+    setDeck(fresh);
+    setQIdx(0);
+    setShowHint(false);
+    setBattleLog(b.taunt);
+  }
+
+  useEffect(() => {
+    initBattle(bossIdx, 'all');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grade, board]);
+
+  const currentQ = deck[qIdx % Math.max(1, deck.length)];
+  const isVictory = bossHp <= 0;
+
+  function handleAttack(optIdx: number) {
+    if (!currentQ || isVictory) return;
+    const isCorrect = optIdx === currentQ.correctIndex;
+
+    if (isCorrect) {
+      const dmg = 30;
+      const nextBossHp = Math.max(0, bossHp - dmg);
+      setBossHp(nextBossHp);
+      setBeamKey((k) => k + 1);
+      setBossShake(true);
+      setTimeout(() => setBossShake(false), 380);
+      setShowHint(false);
+
+      if (nextBossHp <= 0) {
+        onAnswer(currentQ.subject, true, 50);
+        onBossDefeated(boss.id);
+        setBattleLog(boss.victoryLine);
+      } else {
+        onAnswer(currentQ.subject, true);
+        setBattleLog(`Direct Hit! AstroBubby fired a Formula Beam (−${dmg} HP). ${currentQ.explanation}`);
+        setQIdx((i) => i + 1);
+      }
+    } else {
+      onAnswer(currentQ.subject, false);
+      // Never lock out the player — hero shield always holds at 15 HP minimum so kids can recover!
+      setHeroHp((hp) => Math.max(15, hp - 15));
+      setHeroShake(true);
+      setTimeout(() => setHeroShake(false), 380);
+      setBattleLog(`${boss.name} blocked that move! Tip: ${currentQ.hint}`);
+    }
+  }
+
+  return (
+    <div className="game-card">
+      {/* 2D Illustrated Observatory Battle Stage */}
+      <div className="battle-stage" style={{ backgroundImage: `url(${ART.arenaBg})` }}>
+        <div className="battle-hud-row">
+          <div className="hp-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 900, fontSize: '0.8rem' }}>
+              <span>AstroBubby</span>
+              <span className="mono">{heroHp}/100</span>
+            </div>
+            <div className="hp-bar-track">
+              <div className="hp-bar-fill" style={{ width: `${heroHp}%`, background: '#22c55e' }} />
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'center', color: '#ffffff' }}>
+            <div className="stat-chip accent" style={{ fontSize: '0.75rem' }}>
+              <Swords size={13} /> {boss.sector}
+            </div>
+          </div>
+
+          <div className="hp-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 900, fontSize: '0.8rem' }}>
+              <span>{boss.name}</span>
+              <span className="mono">
+                {bossHp}/{boss.maxHp}
+              </span>
+            </div>
+            <div className="hp-bar-track">
+              <div className="hp-bar-fill" style={{ width: `${(bossHp / boss.maxHp) * 100}%`, background: '#ff4d4f' }} />
+            </div>
+          </div>
+        </div>
+
+        {/* Animated Laser Beam SVG Overlay */}
+        {beamKey > 0 && (
+          <svg key={beamKey} viewBox="0 0 600 220" className="battle-beam-svg" preserveAspectRatio="none">
+            <path
+              d="M 130 145 Q 300 95 470 135"
+              fill="none"
+              stroke="#ffd43b"
+              strokeWidth="10"
+              strokeLinecap="round"
+              className="anim-laser"
+            />
+            <path
+              d="M 130 145 Q 300 95 470 135"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="4"
+              strokeLinecap="round"
+              className="anim-laser"
+            />
+          </svg>
+        )}
+
+        {/* Transparent Nano Banana Character Sprites Standing on the Bridge */}
+        <div className="battle-fighters">
+          <img
+            src={ART.hero}
+            alt="AstroBubby Hero"
+            className={`fighter-sprite fighter-hero ${heroShake ? 'anim-shake' : ''}`}
+          />
+          <img
+            src={boss.sprite}
+            alt={boss.name}
+            className={`fighter-sprite fighter-boss ${bossShake ? 'anim-shake' : ''}`}
+            style={{ opacity: isVictory ? 0.25 : 1, transition: 'opacity 0.5s ease' }}
+          />
+        </div>
+      </div>
+
+      {/* Battle Command Deck */}
+      <div className="game-card-body">
+        {/* Open Boss & Subject Selectors */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {BOSS_ROSTER.map((b, i) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`btn btn-sm ${bossIdx === i ? 'btn-accent' : ''}`}
+                onClick={() => initBattle(i, subjectFilter)}
+              >
+                {defeatedBosses.includes(b.id) ? '★ ' : ''}
+                {b.name}
+              </button>
+            ))}
+          </div>
+
+          <div className="subject-strip" style={{ marginBottom: 0 }}>
+            <button
+              type="button"
+              className={`subject-chip ${subjectFilter === 'all' ? 'active' : ''}`}
+              onClick={() => initBattle(bossIdx, 'all')}
+            >
+              Random Mix
+            </button>
+            {availableSubjects.map((sub) => (
+              <button
+                key={sub}
+                type="button"
+                className={`subject-chip ${subjectFilter === sub ? 'active' : ''}`}
+                onClick={() => initBattle(bossIdx, sub)}
+              >
+                {SUBJECT_META[sub].shortLabel}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Battle Log */}
+        <div className={`feedback-banner ${isVictory ? 'success' : ''}`} style={{ marginTop: 0, marginBottom: 16 }}>
+          <strong>{isVictory ? 'VICTORY: ' : 'Bridge Log: '}</strong>
+          {battleLog}
+        </div>
+
+        {isVictory ? (
+          <div style={{ textAlign: 'center', padding: '12px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+            <Trophy size={42} color="#f59e0b" />
+            <h2 style={{ margin: 0, fontSize: '1.35rem' }}>{boss.name} Cleared! (+50 Bonus XP)</h2>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
+                Challenge Next Guardian
+              </button>
+              <button type="button" className="btn btn-accent" onClick={() => initBattle(bossIdx, subjectFilter)}>
+                <RotateCcw size={15} /> Rematch
+              </button>
+            </div>
+          </div>
+        ) : currentQ ? (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
+                <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} Move • 30 DMG
+              </span>
+              <button type="button" className="btn btn-sm btn-accent" onClick={() => setShowHint(true)}>
+                <Lightbulb size={14} /> Hint
+              </button>
+            </div>
+
+            <h2 style={{ margin: '0 0 8px', fontSize: '1.1rem', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
+
+            {currentQ.formula && (
+              <div className="formula-box">
+                <MathText latex={currentQ.formula} displayMode />
+              </div>
+            )}
+
+            {showHint && (
+              <div className="feedback-banner" style={{ marginBottom: 12 }}>
+                <strong>Hint:</strong> {currentQ.hint}
+              </div>
+            )}
+
+            <div className="options-grid" style={{ marginTop: 12 }}>
+              {currentQ.options.map((opt, idx) => (
+                <button
+                  key={opt + idx}
+                  type="button"
+                  className="option-tile"
+                  onClick={() => handleAttack(idx)}
+                >
+                  <span className="option-letter">{String.fromCharCode(65 + idx)}</span>
+                  <span>{opt}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

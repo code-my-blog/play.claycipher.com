@@ -1,0 +1,132 @@
+export type Grade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+
+export type AgeTier = 'junior' | 'explorer' | 'scholar';
+
+export type BoardTrack = 'combined' | 'cbse' | 'icse' | 'telangana';
+
+export type SubjectId = 'math' | 'science' | 'physics' | 'chemistry' | 'biology' | 'english';
+
+export type ThemeId = 'cosmic' | 'toybox' | 'pixel';
+
+export type GameModeId = 'lab' | 'sprint' | 'bridge';
+
+export interface ChapterNode {
+  id: string;
+  title: string;
+  planetName: string;
+  subject: SubjectId;
+  grades: [Grade, Grade]; // inclusive range
+  boards: Exclude<BoardTrack, 'combined'>[];
+  summary: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  subject: SubjectId;
+  chapterId?: string;
+  grades: [Grade, Grade];
+  boards: Exclude<BoardTrack, 'combined'>[];
+  prompt: string;
+  /** Optional KaTeX formula displayed prominently below prompt */
+  formula?: string;
+  options: string[];
+  correctIndex: number;
+  hint: string;
+  explanation: string;
+  difficulty: 1 | 2 | 3;
+}
+
+export interface ChemTerm {
+  formula: string;
+  name: string;
+  side: 'L' | 'R';
+  atoms: Record<string, number>;
+}
+
+export interface ChemLabPuzzle {
+  id: string;
+  kind: 'chem-balance';
+  title: string;
+  subtitle: string;
+  grades: [Grade, Grade];
+  boards: Exclude<BoardTrack, 'combined'>[];
+  terms: ChemTerm[];
+  solution: number[];
+  hint: string;
+  explanation: string;
+}
+
+export interface RupeeLabPuzzle {
+  id: string;
+  kind: 'rupee-shop';
+  title: string;
+  itemName: string;
+  itemEmoji: string;
+  targetRupees: number;
+  coins: number[];
+  grades: [Grade, Grade];
+  boards: Exclude<BoardTrack, 'combined'>[];
+  hint: string;
+}
+
+export interface ForceLabPuzzle {
+  id: string;
+  kind: 'physics-force';
+  title: string;
+  scenario: string;
+  leftForce: number;
+  rightForce: number;
+  targetNet: number; // positive = right, negative = left, 0 = balanced
+  adjustableSide: 'left' | 'right';
+  grades: [Grade, Grade];
+  boards: Exclude<BoardTrack, 'combined'>[];
+  hint: string;
+  explanation: string;
+}
+
+export interface SentenceLabPuzzle {
+  id: string;
+  kind: 'english-forge';
+  title: string;
+  instruction: string;
+  sourceSentence: string;
+  wordBank: string[];
+  expectedTokens: string[];
+  grades: [Grade, Grade];
+  boards: Exclude<BoardTrack, 'combined'>[];
+  hint: string;
+  explanation: string;
+}
+
+export type LabPuzzle = ChemLabPuzzle | RupeeLabPuzzle | ForceLabPuzzle | SentenceLabPuzzle;
+
+export interface BossProfile {
+  id: string;
+  name: string;
+  sector: string;
+  sprite: string;
+  maxHp: number;
+  taunt: string;
+  victoryLine: string;
+  subjects: SubjectId[];
+}
+
+export interface PlayerProgress {
+  onboarded: boolean;
+  playerName: string;
+  grade: Grade;
+  board: BoardTrack;
+  theme: ThemeId;
+  mode: GameModeId;
+  xp: number;
+  stars: number;
+  streak: number;
+  bestStreak: number;
+  totalAnswered: number;
+  totalCorrect: number;
+  completedChapters: string[];
+  completedLabs: string[];
+  defeatedBosses: string[];
+  subjectStats: Record<SubjectId, { answered: number; correct: number }>;
+  soundEnabled: boolean;
+}
