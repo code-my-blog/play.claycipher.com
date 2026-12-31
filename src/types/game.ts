@@ -225,6 +225,10 @@ export interface PlayerProgress {
   completedSets: CompletedSet[];
   rankId: RankId;
   rankSetPercents: number[];
+  rankQualifyingSets: number;
+  rankPracticeDays: string[];
+  rankPassedTests: number;
+  rankTestPending: boolean;
   questionSeed: number;
   readyQuestionIds: string[];
   readyPoolCursor: number;

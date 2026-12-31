@@ -40,7 +40,7 @@ import {
   resetProgress,
   saveProgress,
 } from './engine/storage';
-import { applyRankFromSet, rankProgress } from './engine/ranks';
+import { applyRankFromSet, rankProgress, startRankTest } from './engine/ranks';
 import { nextPlayLevel, normalizePlayLevel, normalizePromotionBar } from './engine/promotion';
 import { isPerpetualSession, resolveSessionQuestionCount, sessionHudLabel } from './engine/sessionLength';
 import { celebrationSoundAllowed, streakReachedCelebration } from './engine/streakCelebration';
@@ -316,7 +316,11 @@ export function App() {
   }
 
   function handleSetComplete(set: CompletedSet) {
-    setProgress((prev) => applyRankFromSet(appendCompletedSet(prev, set), set));
+    setProgress((prev) => applyRankFromSet(appendCompletedSet(prev, set), set, { asTest: Boolean(prev.rankTestPending) }));
+  }
+
+  function handleStartRankTest() {
+    setProgress((prev) => startRankTest(prev));
   }
 
   function handleLevelUp() {
@@ -393,7 +397,13 @@ export function App() {
       )}
 
       {playStarted && !progress.focusMode ? (
-        <RankMap rankId={progress.rankId} rankSetPercents={progress.rankSetPercents} />
+        <RankMap rankId={progress.rankId} progress={progress} onStartRankTest={handleStartRankTest} />
+      ) : null}
+
+      {playStarted && progress.rankTestPending ? (
+        <p className="rank-test-banner" role="status">
+          This next finished set is a rank test. Pass it at {rankProgress(progress).scoreBar ?? 90}% or better.
+        </p>
       ) : null}
 
       <div className={`play-layout ${panelVisible && !compactLayout ? '' : 'play-layout-single'}`}>
@@ -501,6 +511,7 @@ export function App() {
             onOpenSet={(setId) => {
               setHistorySetId(setId);
             }}
+            onStartRankTest={handleStartRankTest}
           />
         </div>
       )}
@@ -516,7 +527,11 @@ export function App() {
           onClick={() => setPanelOpen(false)}
         >
           <div className="game-panel-popup-card" onClick={(event) => event.stopPropagation()}>
-            <GamePanel progress={progress} onOpenSet={(setId) => { setPanelOpen(false); setHistorySetId(setId); }} />
+            <GamePanel
+              progress={progress}
+              onOpenSet={(setId) => { setPanelOpen(false); setHistorySetId(setId); }}
+              onStartRankTest={handleStartRankTest}
+            />
             <button type="button" className="btn btn-primary" onClick={() => setPanelOpen(false)}>
               Back to my question
             </button>

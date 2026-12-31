@@ -2247,6 +2247,23 @@ button.achievements-stat {
   opacity: 0.78;
 }
 
+.rank-map-test {
+  margin-top: 10px;
+}
+
+.rank-test-banner {
+  width: min(1120px, calc(100% - 24px));
+  margin: 10px auto 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-ink);
+  background: #fef3c7;
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
 .mission-brief {
   display: flex;
   flex-direction: column;

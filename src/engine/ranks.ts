@@ -1,10 +1,17 @@
 import type { CompletedSet, PlayerProgress, RankId } from '../types/game';
+import { playerDayKey } from './calendarDay';
 
 export type { RankId };
 export type SetGrade = 'A+++' | 'A++' | 'A+' | 'A' | 'B' | 'C';
 
+export const QUALIFYING_SETS_REQUIRED = 40;
+export const PRACTICE_DAYS_REQUIRED = 15;
+export const PASSED_TESTS_REQUIRED = 4;
+
 export interface RankAdvanceRule {
   setsRequired: number;
+  daysRequired: number;
+  testsRequired: number;
   gradeNeeded: SetGrade;
 }
 
@@ -18,7 +25,23 @@ export interface PlayRank {
 export interface RankPlayState {
   rankId: RankId;
   rankSetPercents: number[];
+  rankQualifyingSets: number;
+  rankPracticeDays: string[];
+  rankPassedTests: number;
+  rankTestPending: boolean;
 }
+
+export type RankPathProgress = Pick<
+  PlayerProgress,
+  'rankId' | 'rankSetPercents' | 'rankQualifyingSets' | 'rankPracticeDays' | 'rankPassedTests' | 'rankTestPending'
+>;
+
+const NEXT_RANK_RULE: RankAdvanceRule = {
+  setsRequired: QUALIFYING_SETS_REQUIRED,
+  daysRequired: PRACTICE_DAYS_REQUIRED,
+  testsRequired: PASSED_TESTS_REQUIRED,
+  gradeNeeded: 'A+',
+};
 
 export const GRADE_MINIMUM: Record<SetGrade, number> = {
   'A+++': 98,
@@ -32,14 +55,15 @@ export const GRADE_MINIMUM: Record<SetGrade, number> = {
 export const GRADE_BAND_COPY = 'I count A+ as 90% to 94%, A++ as 95% to 97%, and A+++ as 98% to 100%.';
 
 export const PLAY_RANKS: PlayRank[] = [
-  { id: 'spark', name: 'Spark', questionCount: 15, advance: { setsRequired: 2, gradeNeeded: 'A+' } },
-  { id: 'comet', name: 'Comet', questionCount: 16, advance: { setsRequired: 3, gradeNeeded: 'A++' } },
-  { id: 'nebula', name: 'Nebula', questionCount: 18, advance: { setsRequired: 3, gradeNeeded: 'A++' } },
-  { id: 'galaxy', name: 'Galaxy', questionCount: 19, advance: { setsRequired: 4, gradeNeeded: 'A+++' } },
+  { id: 'spark', name: 'Spark', questionCount: 15, advance: { ...NEXT_RANK_RULE, gradeNeeded: 'A+' } },
+  { id: 'comet', name: 'Comet', questionCount: 16, advance: { ...NEXT_RANK_RULE, gradeNeeded: 'A++' } },
+  { id: 'nebula', name: 'Nebula', questionCount: 18, advance: { ...NEXT_RANK_RULE, gradeNeeded: 'A++' } },
+  { id: 'galaxy', name: 'Galaxy', questionCount: 19, advance: { ...NEXT_RANK_RULE, gradeNeeded: 'A+++' } },
   { id: 'cosmos', name: 'Cosmos', questionCount: 20, advance: null },
 ];
 
 const RANK_IDS = new Set(PLAY_RANKS.map((rank) => rank.id));
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function rankById(id: string | undefined): PlayRank {
   return PLAY_RANKS.find((rank) => rank.id === id) ?? PLAY_RANKS[0];
@@ -70,53 +94,139 @@ export function averagePercent(percents: number[]): number | null {
 }
 
 export function defaultRankState(): RankPlayState {
-  return { rankId: 'spark', rankSetPercents: [] };
+  return {
+    rankId: 'spark',
+    rankSetPercents: [],
+    rankQualifyingSets: 0,
+    rankPracticeDays: [],
+    rankPassedTests: 0,
+    rankTestPending: false,
+  };
 }
 
-export function normalizeRankState(value: Partial<PlayerProgress> | null | undefined): RankPlayState {
+function normalizeDayKeys(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const days = new Set<string>();
+  for (const item of value) {
+    if (typeof item === 'string' && DAY_KEY.test(item)) days.add(item);
+  }
+  return [...days].sort();
+}
+
+function normalizeCount(value: unknown, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(max, Math.floor(value)));
+}
+
+export function normalizeRankState(value: Partial<PlayerProgress> | Partial<RankPlayState> | null | undefined): RankPlayState {
   const rankId = RANK_IDS.has(value?.rankId as RankId) ? (value?.rankId as RankId) : 'spark';
   const rankSetPercents = Array.isArray(value?.rankSetPercents)
     ? value.rankSetPercents.filter((item) => typeof item === 'number' && Number.isFinite(item)).map((item) => Math.max(0, Math.min(100, item)))
     : [];
-  return { rankId, rankSetPercents: rankSetPercents.slice(-40) };
+  return {
+    rankId,
+    rankSetPercents: rankSetPercents.slice(-40),
+    rankQualifyingSets: normalizeCount(value?.rankQualifyingSets, 400),
+    rankPracticeDays: normalizeDayKeys(value?.rankPracticeDays).slice(-60),
+    rankPassedTests: normalizeCount(value?.rankPassedTests, 40),
+    rankTestPending: Boolean(value?.rankTestPending),
+  };
 }
 
 export function rankIndex(id: RankId): number {
   return PLAY_RANKS.findIndex((rank) => rank.id === id);
 }
 
-export function mergeRankState(local: RankPlayState, remote: Partial<RankPlayState> | null | undefined): RankPlayState {
+function pathScore(state: RankPlayState): number {
+  return state.rankQualifyingSets * 1000 + state.rankPracticeDays.length * 50 + state.rankPassedTests * 10 + state.rankSetPercents.length;
+}
+
+export function mergeRankState(local: RankPlayState, remote: Partial<RankPlayState> | Partial<PlayerProgress> | null | undefined): RankPlayState {
   const right = normalizeRankState(remote ?? undefined);
   if (rankIndex(right.rankId) > rankIndex(local.rankId)) return right;
   if (rankIndex(right.rankId) < rankIndex(local.rankId)) return local;
-  return right.rankSetPercents.length > local.rankSetPercents.length ? right : local;
+  const days = normalizeDayKeys([...local.rankPracticeDays, ...right.rankPracticeDays]);
+  const preferred = pathScore(right) > pathScore(local) ? right : local;
+  return {
+    rankId: local.rankId,
+    rankSetPercents: (right.rankSetPercents.length > local.rankSetPercents.length ? right : local).rankSetPercents,
+    rankQualifyingSets: Math.max(local.rankQualifyingSets, right.rankQualifyingSets),
+    rankPracticeDays: days,
+    rankPassedTests: Math.max(local.rankPassedTests, right.rankPassedTests),
+    rankTestPending: Boolean(local.rankTestPending || right.rankTestPending || preferred.rankTestPending),
+  };
 }
 
-function canAdvance(rank: PlayRank, percents: number[]): boolean {
+function meetsScoreBar(rank: PlayRank, percent: number): boolean {
   if (!rank.advance) return false;
-  if (percents.length < rank.advance.setsRequired) return false;
-  const average = averagePercent(percents);
-  return average !== null && average >= GRADE_MINIMUM[rank.advance.gradeNeeded];
+  return percent >= GRADE_MINIMUM[rank.advance.gradeNeeded];
 }
 
-export function applyRankFromSet(progress: PlayerProgress, set: CompletedSet): PlayerProgress {
+function canAdvance(rank: PlayRank, state: RankPlayState): boolean {
+  if (!rank.advance) return false;
+  return (
+    state.rankQualifyingSets >= rank.advance.setsRequired &&
+    state.rankPracticeDays.length >= rank.advance.daysRequired &&
+    state.rankPassedTests >= rank.advance.testsRequired
+  );
+}
+
+function addPracticeDay(days: string[], finishedAt: number, timeZone?: string): string[] {
+  const key = playerDayKey(finishedAt, timeZone);
+  if (days.includes(key)) return days;
+  return [...days, key].sort();
+}
+
+export function startRankTest(progress: PlayerProgress): PlayerProgress {
+  const state = normalizeRankState(progress);
+  if (!rankById(state.rankId).advance) return { ...progress, ...state, rankTestPending: false };
+  return { ...progress, ...state, rankTestPending: true };
+}
+
+export function applyRankFromSet(
+  progress: PlayerProgress,
+  set: CompletedSet,
+  options: { asTest?: boolean; timeZone?: string } = {}
+): PlayerProgress {
   const percent = setPercent(set.score);
-  if (percent === null) return progress;
-  let rankId = normalizeRankState(progress).rankId;
-  let rankSetPercents = [...normalizeRankState(progress).rankSetPercents, percent];
-  let rank = rankById(rankId);
-  while (canAdvance(rank, rankSetPercents)) {
-    const upcoming = nextRank(rank);
-    if (!upcoming) break;
-    rank = upcoming;
-    rankId = upcoming.id;
-    rankSetPercents = [];
+  if (percent === null) return { ...progress, ...normalizeRankState(progress), rankTestPending: false };
+  let state = normalizeRankState(progress);
+  const asTest = options.asTest ?? state.rankTestPending;
+  let rank = rankById(state.rankId);
+  state = {
+    ...state,
+    rankSetPercents: [...state.rankSetPercents, percent].slice(-40),
+    rankTestPending: false,
+  };
+  if (meetsScoreBar(rank, percent)) {
+    if (asTest) {
+      state = {
+        ...state,
+        rankPassedTests: state.rankPassedTests + 1,
+        rankPracticeDays: addPracticeDay(state.rankPracticeDays, set.finishedAt, options.timeZone),
+      };
+    } else {
+      state = {
+        ...state,
+        rankQualifyingSets: state.rankQualifyingSets + 1,
+        rankPracticeDays: addPracticeDay(state.rankPracticeDays, set.finishedAt, options.timeZone),
+      };
+    }
   }
-  return { ...progress, rankId, rankSetPercents };
+  if (canAdvance(rank, state)) {
+    const upcoming = nextRank(rank);
+    if (upcoming) {
+      state = {
+        ...defaultRankState(),
+        rankId: upcoming.id,
+      };
+    }
+  }
+  return { ...progress, ...state };
 }
 
 export function hydrateRankFromSets(progress: PlayerProgress): PlayerProgress {
-  if (progress.rankId && Array.isArray(progress.rankSetPercents)) {
+  if (progress.rankId && RANK_IDS.has(progress.rankId)) {
     return { ...progress, ...normalizeRankState(progress) };
   }
   let next: PlayerProgress = { ...progress, ...defaultRankState() };
@@ -126,15 +236,21 @@ export function hydrateRankFromSets(progress: PlayerProgress): PlayerProgress {
   return next;
 }
 
-export function rankProgress(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): {
+export function rankProgress(progress: Partial<RankPathProgress> | Pick<PlayerProgress, 'rankId'>): {
   current: PlayRank;
   next: PlayRank | null;
   questionCount: number;
   setsCleared: number;
   setsRequired: number;
+  daysCleared: number;
+  daysRequired: number;
+  testsPassed: number;
+  testsRequired: number;
   gradeNeeded: SetGrade | null;
+  scoreBar: number | null;
   averagePercent: number | null;
   averageGrade: SetGrade | null;
+  testPending: boolean;
 } {
   const state = normalizeRankState(progress);
   const current = rankById(state.rankId);
@@ -144,15 +260,33 @@ export function rankProgress(progress: Pick<PlayerProgress, 'rankId' | 'rankSetP
     current,
     next,
     questionCount: current.questionCount,
-    setsCleared: state.rankSetPercents.length,
+    setsCleared: state.rankQualifyingSets,
     setsRequired: current.advance?.setsRequired ?? 0,
+    daysCleared: state.rankPracticeDays.length,
+    daysRequired: current.advance?.daysRequired ?? 0,
+    testsPassed: state.rankPassedTests,
+    testsRequired: current.advance?.testsRequired ?? 0,
     gradeNeeded: current.advance?.gradeNeeded ?? null,
+    scoreBar: current.advance ? GRADE_MINIMUM[current.advance.gradeNeeded] : null,
     averagePercent: average,
     averageGrade: average === null ? null : gradeFromPercent(average),
+    testPending: state.rankTestPending,
   };
 }
 
-export function rankHudLabel(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
+export function rankHowToCopy(progress: Partial<RankPathProgress> | Pick<PlayerProgress, 'rankId'>): string {
+  const ranks = rankProgress(progress);
+  if (!ranks.next) return `You're at ${ranks.current.name}, my top rank.`;
+  return `To reach ${ranks.next.name}, finish 40 strong sets on 15 different days, and pass 4 tests.`;
+}
+
+export function rankPathProgressCopy(progress: Partial<RankPathProgress> | Pick<PlayerProgress, 'rankId'>): string {
+  const ranks = rankProgress(progress);
+  if (!ranks.next || ranks.scoreBar === null) return rankHowToCopy(progress);
+  return `${rankHowToCopy(progress)} A strong set or a passed test is ${ranks.scoreBar}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} strong sets on ${ranks.daysCleared} of ${ranks.daysRequired} days, and passed ${ranks.testsPassed} of ${ranks.testsRequired} tests.`;
+}
+
+export function rankHudLabel(progress: Partial<RankPathProgress>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
     return `${ranks.current.name} • ${ranks.questionCount} questions in a short set • I'm at the top with you`;
@@ -160,11 +294,10 @@ export function rankHudLabel(progress: Pick<PlayerProgress, 'rankId' | 'rankSetP
   return `${ranks.current.name} • ${ranks.questionCount} questions in a short set • I'll raise you to ${ranks.next.name} at ${ranks.gradeNeeded}`;
 }
 
-export function rankGrowthCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
+export function rankGrowthCopy(progress: Partial<RankPathProgress>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
     return `You're with me at ${ranks.current.name}. I give you ${ranks.questionCount} questions in a short set. This is my top rank.`;
   }
-  const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : " You haven't cleared a set with me at this rank yet.";
-  return `You're with me at ${ranks.current.name}. I give you ${ranks.questionCount} questions in a short set. Next I'll move you to ${ranks.next.name}, with ${ranks.next.questionCount} questions in a short set. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. ${GRADE_BAND_COPY} You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Your scores keep adding up.`;
+  return `You're with me at ${ranks.current.name}. I give you ${ranks.questionCount} questions in a short set. Next I'll move you to ${ranks.next.name}, with ${ranks.next.questionCount} questions in a short set. ${rankPathProgressCopy(progress)} ${GRADE_BAND_COPY} Your scores keep adding up.`;
 }

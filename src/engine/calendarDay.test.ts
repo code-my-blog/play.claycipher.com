@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dayKey, formatDayLabel, itemsOnDay, shiftMonth } from './calendarDay';
+import { dayKey, formatDayLabel, itemsOnDay, playerDayKey, shiftMonth } from './calendarDay';
 
 describe('calendar day filter', () => {
   it('groups a timestamp onto the India calendar day used in saved dates', () => {
     expect(dayKey(Date.UTC(2026, 11, 30, 20, 0, 0))).toBe('2026-12-31');
+    expect(playerDayKey(Date.UTC(2026, 11, 31, 3, 0, 0), 'America/New_York')).toBe('2026-12-30');
+    expect(playerDayKey(Date.UTC(2026, 11, 31, 6, 0, 0), 'America/New_York')).toBe('2026-12-31');
     expect(formatDayLabel('2026-12-31')).toContain('31');
   });
 

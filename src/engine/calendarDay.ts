@@ -13,6 +13,15 @@ export function todayKey(now = Date.now(), timeZone = REPORT_TIME_ZONE): string 
   return dayKey(now, timeZone);
 }
 
+export function playerDayKey(timestamp: number, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    ...(timeZone ? { timeZone } : {}),
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(timestamp));
+}
+
 export function parseDayKey(value: string): { year: number; month: number; day: number } | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;

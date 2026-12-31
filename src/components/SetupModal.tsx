@@ -665,7 +665,7 @@ export function SetupModal({
                         <strong>{rank.name}</strong>
                         <span>
                           {rank.questionCount} questions in a short set
-                          {rank.advance ? ` • I'll raise you after ${rank.advance.setsRequired} sets at ${rank.advance.gradeNeeded}` : " • I'm at the top with you"}
+                          {rank.advance ? ` • 40 strong sets on 15 days, plus 4 tests at ${rank.advance.gradeNeeded}` : " • I'm at the top with you"}
                         </span>
                       </li>
                     );

@@ -14,7 +14,7 @@ describe('session length', () => {
     expect(PLAY_RANKS.map((rank) => rank.questionCount)).toEqual([15, 16, 18, 19, 20]);
     expect(PLAY_RANKS.every((rank) => rank.questionCount >= 15 && rank.questionCount <= 20)).toBe(true);
     expect(PLAY_RANKS.map((rank) => rank.advance?.gradeNeeded ?? null)).toEqual(['A+', 'A++', 'A++', 'A+++', null]);
-    expect(PLAY_RANKS.map((rank) => rank.advance?.setsRequired ?? 0)).toEqual([2, 3, 3, 4, 0]);
+    expect(PLAY_RANKS.map((rank) => rank.advance?.setsRequired ?? 0)).toEqual([40, 40, 40, 40, 0]);
   });
 
   it('uses the saved length for short, 50, 100, and perpetual play', () => {

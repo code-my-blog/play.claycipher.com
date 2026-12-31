@@ -1,16 +1,19 @@
 import { currentPlaceCopy, mapOpenCopy, mapPlacesForRank } from '../engine/story';
+import { rankProgress, type RankPathProgress } from '../engine/ranks';
 import { useStoryOn } from '../engine/storyHooks';
 import type { RankId } from '../types/game';
 
 interface RankMapProps {
   rankId: RankId;
-  rankSetPercents?: number[];
+  progress?: Partial<RankPathProgress>;
+  onStartRankTest?: () => void;
 }
 
-export function RankMap({ rankId, rankSetPercents = [] }: RankMapProps) {
+export function RankMap({ rankId, progress = {}, onStartRankTest }: RankMapProps) {
   const storyOn = useStoryOn();
   if (!storyOn) return null;
   const places = mapPlacesForRank(rankId);
+  const ranks = rankProgress({ ...progress, rankId });
 
   return (
     <section className="rank-map" aria-label="My rank map">
@@ -26,7 +29,12 @@ export function RankMap({ rankId, rankSetPercents = [] }: RankMapProps) {
           </li>
         ))}
       </ol>
-      <p className="rank-map-note">{mapOpenCopy(rankId, rankSetPercents)}</p>
+      <p className="rank-map-note">{mapOpenCopy(rankId, progress)}</p>
+      {ranks.next && onStartRankTest ? (
+        <button type="button" className="btn btn-sm rank-map-test" onClick={onStartRankTest}>
+          {ranks.testPending ? 'My rank test is ready' : 'Take a rank test'}
+        </button>
+      ) : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import type { PlayerProgress } from '../types/game';
-import { GRADE_MINIMUM, rankProgress } from './ranks';
+import { GRADE_BAND_COPY, rankPathProgressCopy, rankProgress, type RankPathProgress } from './ranks';
 
 export type SessionLengthId = 'short' | '50' | '100' | 'perpetual';
 
@@ -22,7 +22,7 @@ export function isPerpetualSession(length: SessionLengthId | unknown): boolean {
 }
 
 export function resolveSessionQuestionCount(
-  progress: Pick<PlayerProgress, 'sessionLength' | 'rankId' | 'rankSetPercents'>
+  progress: Pick<PlayerProgress, 'sessionLength'> & Partial<RankPathProgress>
 ): number {
   const length = normalizeSessionLength(progress.sessionLength);
   if (length === '50') return 50;
@@ -32,7 +32,7 @@ export function resolveSessionQuestionCount(
 }
 
 export function sessionLengthLabel(
-  progress: Pick<PlayerProgress, 'sessionLength' | 'rankId' | 'rankSetPercents'>
+  progress: Pick<PlayerProgress, 'sessionLength'> & Partial<RankPathProgress>
 ): string {
   const length = normalizeSessionLength(progress.sessionLength);
   if (length === 'perpetual') return 'until I stop';
@@ -47,7 +47,7 @@ export function sessionProgressLabel(index: number, questionCount: number, perpe
 }
 
 export function sessionRankCopy(
-  progress: Pick<PlayerProgress, 'sessionLength' | 'rankId' | 'rankSetPercents'>,
+  progress: Pick<PlayerProgress, 'sessionLength'> & Partial<RankPathProgress>,
   voice: 'kid' | 'panel' | 'growth' = 'kid'
 ): string {
   const ranks = rankProgress(progress);
@@ -56,14 +56,12 @@ export function sessionRankCopy(
     normalizeSessionLength(progress.sessionLength) === 'short'
       ? ''
       : ` My short sets stay ${ranks.questionCount} questions at ${ranks.current.name}.`;
+  const path = ranks.next ? ` ${rankPathProgressCopy(progress)}` : '';
   if (voice === 'panel') {
     if (!ranks.next || !ranks.gradeNeeded) {
       return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} This is my top rank. My scores keep adding up.`;
     }
-    const average = ranks.averageGrade
-      ? ` My average at this rank is ${ranks.averageGrade}.`
-      : ' I have not finished a set at this rank yet.';
-    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. I've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average} My scores keep adding up.`;
+    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote}${path} ${GRADE_BAND_COPY} My scores keep adding up.`;
   }
   if (!ranks.next || !ranks.gradeNeeded) {
     return voice === 'growth'
@@ -71,14 +69,12 @@ export function sessionRankCopy(
       : `I reached ${ranks.current.name}, my top rank. I still get ${length} in a set.${shortNote}`;
   }
   if (voice === 'growth') {
-    const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : " You haven't cleared a set with me at this rank yet.";
-    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average} Your scores keep adding up.`;
+    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote}${path} ${GRADE_BAND_COPY} Your scores keep adding up.`;
   }
-  const average = ranks.averageGrade ? ` My average at this rank is ${ranks.averageGrade}.` : ' I have not finished a scored set at this rank yet.';
-  return `I am ${ranks.current.name}. I get ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average}`;
+  return `I am ${ranks.current.name}. I get ${length} in a set.${shortNote}${path}`;
 }
 
-export function sessionHudLabel(progress: Pick<PlayerProgress, 'sessionLength' | 'rankId' | 'rankSetPercents'>): string {
+export function sessionHudLabel(progress: Pick<PlayerProgress, 'sessionLength'> & Partial<RankPathProgress>): string {
   const ranks = rankProgress(progress);
   const length = sessionLengthLabel(progress);
   if (!ranks.next || !ranks.gradeNeeded) {

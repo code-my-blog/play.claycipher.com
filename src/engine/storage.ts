@@ -169,7 +169,15 @@ export function loadProgress(): PlayerProgress {
     };
     if (parsed.rankId == null) {
       return withQuestionBankState(
-        hydrateRankFromSets({ ...loaded, rankId: undefined as unknown as PlayerProgress['rankId'], rankSetPercents: [] }),
+        hydrateRankFromSets({
+          ...loaded,
+          rankId: undefined as unknown as PlayerProgress['rankId'],
+          rankSetPercents: [],
+          rankQualifyingSets: 0,
+          rankPracticeDays: [],
+          rankPassedTests: 0,
+          rankTestPending: false,
+        }),
         true
       );
     }

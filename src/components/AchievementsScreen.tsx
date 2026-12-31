@@ -15,7 +15,7 @@ import {
   REVIEW_SCORE_COPY,
   type ReportQuestion,
 } from '../engine/progressReport';
-import { GRADE_MINIMUM, gradeFromPercent } from '../engine/ranks';
+import { gradeFromPercent, rankPathProgressCopy } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS, reviewQuestionText } from '../engine/setHistory';
 import { formatElapsed } from '../engine/setTimer';
@@ -110,7 +110,7 @@ export function AchievementsScreen({ progress, startAt, onClose, onOpenFinishedS
             </div>
             <p className="achievements-copy">
               {report.nextRankName
-                ? `To reach ${report.nextRankName}, finish ${report.setsRequired} sets with an average of ${report.gradeNeeded ? GRADE_MINIMUM[report.gradeNeeded] : 90}% or better. You've finished ${report.setsCleared} of ${report.setsRequired} sets${report.averageGrade ? ` • my average is ${report.averageGrade}` : ''}.`
+                ? rankPathProgressCopy(progress)
                 : `I reached my top rank. ${OPEN_PLAY_COPY}`}
             </p>
             <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>
@@ -141,6 +141,8 @@ export function AchievementsScreen({ progress, startAt, onClose, onOpenFinishedS
           <>
             <h2>My rank: {report.rankName}</h2>
             <p className="achievements-copy">{report.rankCopy}</p>
+            <h3>My path to the next rank</h3>
+            <p className="achievements-copy">{rankPathProgressCopy(progress)}</p>
             <h3>Sets I finished at this rank</h3>
             {(progress.rankSetPercents ?? []).length === 0 ? (
               <p className="achievements-copy">I have not finished a scored set at this rank yet.</p>

@@ -1,6 +1,6 @@
 import { Flame, Star, Trophy } from 'lucide-react';
 import { BOSS_ROSTER } from '../engine/curriculum';
-import { GRADE_BAND_COPY, GRADE_MINIMUM, rankProgress } from '../engine/ranks';
+import { rankHowToCopy, rankProgress } from '../engine/ranks';
 import { sessionLengthLabel, sessionRankCopy } from '../engine/sessionLength';
 import { currentPlaceCopy } from '../engine/story';
 import { formatScore } from '../engine/scoring';
@@ -10,16 +10,14 @@ import type { PlayerProgress } from '../types/game';
 interface GamePanelProps {
   progress: PlayerProgress;
   onOpenSet: (setId: string) => void;
+  onStartRankTest?: () => void;
 }
 
 function kidRankCopy(progress: PlayerProgress): string {
-  const ranks = rankProgress(progress);
-  const copy = sessionRankCopy(progress, 'panel');
-  if (!ranks.next || !ranks.gradeNeeded) return copy;
-  return `${copy} ${GRADE_BAND_COPY}`;
+  return sessionRankCopy(progress, 'panel');
 }
 
-export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
+export function GamePanel({ progress, onOpenSet, onStartRankTest }: GamePanelProps) {
   const latest = progress.completedSets?.[0];
   const beaten = BOSS_ROSTER.filter((boss) => progress.defeatedBosses.includes(boss.id));
   const ranks = rankProgress(progress);
@@ -36,11 +34,16 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
         </p>
         <p className="game-panel-note">
           {ranks.next && ranks.gradeNeeded
-            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions in a short set • finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better`
+            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions in a short set • ${rankHowToCopy(progress)}`
             : 'I reached my top rank'}
         </p>
         <p className="game-panel-note">{kidRankCopy(progress)}</p>
         <p className="game-panel-note">{currentPlaceCopy(progress.rankId)}</p>
+        {ranks.next && onStartRankTest ? (
+          <button type="button" className="btn btn-sm" onClick={onStartRankTest}>
+            {ranks.testPending ? 'My rank test is ready' : 'Take a rank test'}
+          </button>
+        ) : null}
       </section>
       <div className="game-panel-stats">
         <div>

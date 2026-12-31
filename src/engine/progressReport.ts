@@ -17,9 +17,9 @@ export interface ReportQuestion {
 
 export const REVIEW_SCORE_COPY = 'Looking at a saved set does not change my score.';
 export const OPEN_PLAY_COPY = 'You can play any class, lab, or boss. Nothing is locked.';
-export const RANK_GRADE_COPY = 'My rank goes up when my set grades are high enough.';
+export const RANK_GRADE_COPY = 'My rank goes up after weeks of strong sets, practice days, and passed tests.';
 
-export function kidRankCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents' | 'sessionLength'>): string {
+export function kidRankCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents' | 'sessionLength' | 'rankQualifyingSets' | 'rankPracticeDays' | 'rankPassedTests' | 'rankTestPending'>): string {
   const ranks = rankProgress(progress);
   const session = sessionRankCopy(progress, 'kid');
   if (!ranks.next || !ranks.gradeNeeded) {
@@ -131,6 +131,10 @@ export function buildProgressReport(progress: PlayerProgress) {
     questionCount: ranks.questionCount,
     setsCleared: ranks.setsCleared,
     setsRequired: ranks.setsRequired,
+    daysCleared: ranks.daysCleared,
+    daysRequired: ranks.daysRequired,
+    testsPassed: ranks.testsPassed,
+    testsRequired: ranks.testsRequired,
     gradeNeeded: ranks.gradeNeeded,
     averageGrade: ranks.averageGrade,
     rankCopy: kidRankCopy(progress),
