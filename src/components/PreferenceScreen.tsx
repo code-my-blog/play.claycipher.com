@@ -13,6 +13,7 @@ import { SESSION_LENGTH_OPTIONS, normalizeSessionLength } from '../engine/sessio
 import type { DifficultyId, Grade, PlayerProgress, SessionLengthId, SubjectId } from '../types/game';
 import { CurriculumPicker } from './CurriculumPicker';
 import { DifficultySlider } from './DifficultySlider';
+import { PreferenceSwitch } from './PreferenceSwitch';
 import { PromotionBarPicker } from './PromotionBarPicker';
 
 interface PreferenceScreenProps {
@@ -207,26 +208,17 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
         </section>
 
         <section className="preference-block">
-          <h2>Timed or untimed sets</h2>
+          <h2>Timed sets</h2>
           <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            If you pick timed, I&apos;ll show a timer while you play. Untimed means no timer and no time penalty. You can change this later in settings.
+            I leave this off unless you turn it on. When it&apos;s on, I show a timer while you play. Untimed means no timer and no time penalty. You can change this later in settings.
           </p>
-          <div className="preference-chip-row">
-            <button
-              type="button"
-              className={`subject-chip ${!timedSets ? 'active' : ''}`}
-              onClick={() => setTimedSets(false)}
-            >
-              Untimed sets
-            </button>
-            <button
-              type="button"
-              className={`subject-chip ${timedSets ? 'active' : ''}`}
-              onClick={() => setTimedSets(true)}
-            >
-              Timed sets
-            </button>
-          </div>
+          <PreferenceSwitch
+            checked={timedSets}
+            label="Timed sets"
+            offLabel="Untimed"
+            onLabel="Timed"
+            onToggle={() => setTimedSets((current) => !current)}
+          />
         </section>
 
         <section className="preference-block">

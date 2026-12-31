@@ -24,6 +24,7 @@ import { getSubjectsForGrade } from '../engine/curriculum';
 import { normalizePromotionBar } from '../engine/promotion';
 import type { GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
 import { DifficultySlider } from './DifficultySlider';
+import { PreferenceSwitch } from './PreferenceSwitch';
 import { PromotionBarPicker } from './PromotionBarPicker';
 
 const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
@@ -343,26 +344,23 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Timed or untimed sets</div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Timed sets</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                If you pick timed, I&apos;ll show a timer. Untimed means no timer and no time penalty.
+                I leave this off unless you turn it on. When it&apos;s on, I show a timer. Untimed means no timer and no time penalty.
               </div>
-              <div className="preference-chip-row">
-                <button
-                  type="button"
-                  className={`subject-chip ${!progress.timedSets ? 'active' : ''}`}
-                  onClick={() => onUpdate({ timedSets: false, preferencesSet: true, preferencesCleared: false })}
-                >
-                  Untimed sets
-                </button>
-                <button
-                  type="button"
-                  className={`subject-chip ${progress.timedSets ? 'active' : ''}`}
-                  onClick={() => onUpdate({ timedSets: true, preferencesSet: true, preferencesCleared: false })}
-                >
-                  Timed sets
-                </button>
-              </div>
+              <PreferenceSwitch
+                checked={Boolean(progress.timedSets)}
+                label="Timed sets"
+                offLabel="Untimed"
+                onLabel="Timed"
+                onToggle={() =>
+                  onUpdate({
+                    timedSets: !progress.timedSets,
+                    preferencesSet: true,
+                    preferencesCleared: false,
+                  })
+                }
+              />
             </div>
 
             <div>
