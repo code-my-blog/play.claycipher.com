@@ -26,5 +26,10 @@ describe('session length', () => {
     expect(isPerpetualSession('perpetual')).toBe(true);
     expect(sessionLengthLabel({ ...spark, sessionLength: 'perpetual' })).toBe('until I stop');
     expect(sessionHudLabel({ ...spark, sessionLength: '50' })).toContain('50 questions');
+    expect(sessionHudLabel(spark)).toBe(
+      'Spark • 15 questions • To reach Comet, finish 40 strong sets on 15 different days, and pass 4 tests'
+    );
+    expect(sessionHudLabel(spark)).not.toContain('raise you to');
+    expect(sessionHudLabel(spark)).not.toContain('at A+');
   });
 });

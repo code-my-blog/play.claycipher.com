@@ -5,7 +5,9 @@ import {
   defaultRankState,
   gradeFromPercent,
   PLAY_RANKS,
+  rankBannerPathCopy,
   rankHowToCopy,
+  rankHudLabel,
   rankProgress,
   startRankTest,
 } from './ranks';
@@ -67,6 +69,13 @@ describe('play ranks', () => {
     expect(rankHowToCopy(createDefaultProgress())).toBe(
       'To reach Comet, finish 40 strong sets on 15 different days, and pass 4 tests.'
     );
+    expect(rankBannerPathCopy(createDefaultProgress())).toBe(
+      'To reach Comet, finish 40 strong sets on 15 different days, and pass 4 tests'
+    );
+    expect(rankHudLabel(createDefaultProgress())).toContain(
+      'To reach Comet, finish 40 strong sets on 15 different days, and pass 4 tests'
+    );
+    expect(rankHudLabel(createDefaultProgress())).not.toContain('raise you to');
   });
 
   it('does not rank a kid up after 40 strong sets on one day', () => {

@@ -1,5 +1,5 @@
 import type { PlayerProgress } from '../types/game';
-import { GRADE_BAND_COPY, rankPathProgressCopy, rankProgress, type RankPathProgress } from './ranks';
+import { GRADE_BAND_COPY, rankBannerPathCopy, rankPathProgressCopy, rankProgress, type RankPathProgress } from './ranks';
 
 export type SessionLengthId = 'short' | '50' | '100' | 'perpetual';
 
@@ -80,5 +80,5 @@ export function sessionHudLabel(progress: Pick<PlayerProgress, 'sessionLength'> 
   if (!ranks.next || !ranks.gradeNeeded) {
     return `${ranks.current.name} • ${length} • I'm at the top with you`;
   }
-  return `${ranks.current.name} • ${length} • I'll raise you to ${ranks.next.name} at ${ranks.gradeNeeded}`;
+  return `${ranks.current.name} • ${length} • ${rankBannerPathCopy(progress)}`;
 }

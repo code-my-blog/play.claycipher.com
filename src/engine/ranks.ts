@@ -286,12 +286,18 @@ export function rankPathProgressCopy(progress: Partial<RankPathProgress> | Pick<
   return `${rankHowToCopy(progress)} A strong set or a passed test is ${ranks.scoreBar}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} strong sets on ${ranks.daysCleared} of ${ranks.daysRequired} days, and passed ${ranks.testsPassed} of ${ranks.testsRequired} tests.`;
 }
 
+export function rankBannerPathCopy(progress: Partial<RankPathProgress> | Pick<PlayerProgress, 'rankId'>): string {
+  const ranks = rankProgress(progress);
+  if (!ranks.next) return "I'm at the top with you";
+  return `To reach ${ranks.next.name}, finish 40 strong sets on 15 different days, and pass 4 tests`;
+}
+
 export function rankHudLabel(progress: Partial<RankPathProgress>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
     return `${ranks.current.name} • ${ranks.questionCount} questions in a short set • I'm at the top with you`;
   }
-  return `${ranks.current.name} • ${ranks.questionCount} questions in a short set • I'll raise you to ${ranks.next.name} at ${ranks.gradeNeeded}`;
+  return `${ranks.current.name} • ${ranks.questionCount} questions in a short set • ${rankBannerPathCopy(progress)}`;
 }
 
 export function rankGrowthCopy(progress: Partial<RankPathProgress>): string {
