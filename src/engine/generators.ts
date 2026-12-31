@@ -12,8 +12,14 @@ import { currentKidQuestionState } from './readyPool';
 import { generateInternationalQuestion } from './trackGenerators';
 import { stampQuestionTags } from './questionTags';
 import { buildUniqueQuestion } from './uniqueQuestions';
+import { generateExamQuestion } from './examGenerators';
+import { isExamTrack } from './examBanks';
 
 export function generatePoolQuestion(query: PoolQuery, index: number): QuizQuestion | null {
+  if (isExamTrack(query.track)) {
+    const exam = generateExamQuestion(query, index);
+    return exam ? stampQuestionTags({ ...exam, conceptId: query.conceptId }) : null;
+  }
   if (!isIndianTrack(query.track)) {
     const international = generateInternationalQuestion(query, index);
     return international ? stampQuestionTags({ ...international, conceptId: query.conceptId }) : null;

@@ -1,5 +1,6 @@
 import type { CurriculumTrackId, DifficultyId, Grade, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
-import { resolveCurriculumSelection } from './curriculumSelection';
+import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
+import { canonicalExamTrack } from './examBanks';
 import { generatePoolQuestion } from './generators';
 import { getSubjectsForGrade } from './curriculum';
 import { questionContentKey } from './questionContent';
@@ -24,7 +25,8 @@ function queriesFor(progress: PlayerProgress): PoolQuery[] {
   const selection = resolveCurriculumSelection(progress);
   const subjects = progress.focusSubjects?.length ? progress.focusSubjects : getSubjectsForGrade(progress.grade);
   const queries: PoolQuery[] = [];
-  for (const track of selection.tracks) {
+  for (const track of playableTracks(selection.tracks)) {
+    const bankTrack = canonicalExamTrack(track);
     for (const subject of subjects) {
       for (const conceptId of conceptsForPool(subject, progress.grade)) {
         queries.push({
@@ -32,7 +34,7 @@ function queriesFor(progress: PlayerProgress): PoolQuery[] {
           subject,
           grade: progress.grade,
           difficulty: progress.difficulty,
-          track,
+          track: bankTrack,
         });
       }
     }
@@ -134,7 +136,7 @@ export async function syncQuestionBank(progress: PlayerProgress): Promise<{ conf
       subject: parsed.subject,
       conceptId: parsed.conceptId,
       difficulty: parsed.difficulty,
-      track: parsed.boards[0],
+      track: canonicalExamTrack(parsed.boards[0]),
       question: parsed,
     });
   }

@@ -97,13 +97,21 @@ export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: str
     name: 'EAMCET',
     detail: "I'll use EAMCET practice with you.",
   },
+  jee: {
+    name: 'JEE',
+    detail: "I'll use JEE practice with you.",
+  },
+  iit: {
+    name: 'IIT',
+    detail: "I'll use IIT practice with you.",
+  },
   'jee-main': {
     name: 'JEE Main',
-    detail: "I'll use JEE Main practice with you. JEE Main is the entrance exam used for IIT admission.",
+    detail: "I'll use JEE practice with you. JEE Main and JEE Advanced share the JEE bank.",
   },
   'jee-advanced': {
     name: 'JEE Advanced',
-    detail: "I'll use JEE Advanced practice with you. JEE Advanced is the IIT entrance exam after JEE Main.",
+    detail: "I'll use JEE practice with you. JEE Main and JEE Advanced share the JEE bank.",
   },
   neet: {
     name: 'NEET',
@@ -148,7 +156,7 @@ export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: str
 };
 
 export const EXAM_GROUPS: { country: string; tracks: CurriculumTrackId[] }[] = [
-  { country: 'India', tracks: ['eamcet', 'jee-main', 'jee-advanced', 'neet'] },
+  { country: 'India', tracks: ['eamcet', 'jee', 'iit', 'jee-main', 'jee-advanced', 'neet'] },
   { country: 'USA', tracks: ['sat', 'act', 'ap'] },
   { country: 'UK', tracks: ['gcse', 'a-level'] },
   { country: 'Singapore', tracks: ['psle', 'o-level'] },

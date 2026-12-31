@@ -12,6 +12,8 @@ export type CurriculumTrackId =
   | 'china'
   | 'singapore'
   | 'eamcet'
+  | 'jee'
+  | 'iit'
   | 'jee-main'
   | 'jee-advanced'
   | 'neet'

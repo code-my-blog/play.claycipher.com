@@ -1,5 +1,6 @@
 import type { CurriculumTrackId, DifficultyId, Grade, SubjectId } from '../types/game';
 import { isCurriculumTrackId } from './curriculumSelection';
+import { canonicalExamTrack } from './examBanks';
 import { CONCEPTS } from './mastery';
 
 /** Distinct generated items a single pool key can hold. Items are created only when first needed. */
@@ -25,7 +26,7 @@ export function clampDifficulty(value: number | undefined): DifficultyId {
 }
 
 export function poolKeyFor(query: Pick<PoolQuery, 'conceptId' | 'subject' | 'grade' | 'difficulty' | 'track'>): string {
-  return `${query.conceptId}|${query.subject}|${query.grade}|${query.difficulty}|${query.track}`;
+  return `${query.conceptId}|${query.subject}|${query.grade}|${query.difficulty}|${canonicalExamTrack(query.track)}`;
 }
 
 export function sharedQuestionId(

@@ -3,7 +3,25 @@ import { applyNativeCors, handleNativePreflight } from './_auth.js';
 import { ensureSchema, getSql, isDbConfigured } from './_db.js';
 
 const SUBJECTS = new Set(['math', 'science', 'physics', 'chemistry', 'biology', 'english']);
-const TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
+const SCHOOL_TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
+const EXAM_ALIASES: Record<string, string> = {
+  eamcet: 'eamcet',
+  jee: 'jee',
+  'jee-main': 'jee',
+  'jee-advanced': 'jee',
+  iit: 'iit',
+  neet: 'neet',
+  sat: 'sat',
+  act: 'act',
+  ap: 'ap',
+  gcse: 'gcse',
+  'a-level': 'a-level',
+  psle: 'psle',
+  'o-level': 'o-level',
+  gaokao: 'gaokao',
+  'japan-common-test': 'japan-common-test',
+};
+const TRACKS = new Set([...SCHOOL_TRACKS, ...Object.keys(EXAM_ALIASES)]);
 
 interface StoredQuestion {
   id: string;
@@ -20,6 +38,10 @@ interface StoredQuestion {
 function asInt(value: unknown): number | null {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isInteger(parsed) ? parsed : null;
+}
+
+function examBankFor(track: string): string | null {
+  return EXAM_ALIASES[track] ?? null;
 }
 
 function isStoredQuestion(value: unknown): value is StoredQuestion {
@@ -43,6 +65,15 @@ function isStoredQuestion(value: unknown): value is StoredQuestion {
   const grades = question.grades;
   if (!Array.isArray(grades) || grades.length !== 2) return false;
   if (row.grade! < Number(grades[0]) || row.grade! > Number(grades[1])) return false;
+  const boards = question.boards;
+  if (!Array.isArray(boards) || boards.length === 0) return false;
+  const examBank = examBankFor(row.track);
+  if (examBank) {
+    if (examBankFor(String(boards[0])) !== examBank && !boards.includes(examBank) && !boards.includes(row.track)) {
+      return false;
+    }
+    if (boards.some((board) => typeof board === 'string' && SCHOOL_TRACKS.has(board))) return false;
+  }
   return true;
 }
 
@@ -64,6 +95,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const conceptId = typeof req.query.conceptId === 'string' ? req.query.conceptId : '';
       const difficulty = asInt(req.query.difficulty);
       const track = typeof req.query.track === 'string' ? req.query.track : '';
+      const exam = typeof req.query.exam === 'string' ? req.query.exam : '';
       const limit = Math.min(Math.max(asInt(req.query.limit) ?? 40, 1), 200);
       const offset = Math.max(asInt(req.query.offset) ?? 0, 0);
 
@@ -80,6 +112,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           GROUP BY grade, subject, concept_id, difficulty
           ORDER BY grade, subject, concept_id, difficulty
         `;
+        const examCounts = await sql`
+          SELECT track, COUNT(*)::int AS count
+          FROM bank_questions
+          WHERE track IN (
+            'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+            'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
+          )
+          GROUP BY track
+          ORDER BY track
+        `;
         return res.status(200).json({
           configured: true,
           counts: rows.map((row) => ({
@@ -94,6 +136,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             difficulty: Number(row.difficulty),
             count: Number(row.count),
           })),
+          examCounts: examCounts.map((row) => ({
+            track: String(row.track),
+            count: Number(row.count),
+          })),
+        });
+      }
+
+      const requestedExam = examBankFor(exam) ?? examBankFor(track);
+      if (requestedExam && (!grade || !subject || !conceptId || (difficulty !== 1 && difficulty !== 2 && difficulty !== 3))) {
+        const examRows = await sql`
+          SELECT id, content_key, pool_key, payload
+          FROM bank_questions
+          WHERE track = ${requestedExam}
+          ORDER BY created_at ASC
+          LIMIT ${limit}
+          OFFSET ${offset}
+        `;
+        const examTotal = await sql`
+          SELECT COUNT(*)::int AS count
+          FROM bank_questions
+          WHERE track = ${requestedExam}
+        `;
+        return res.status(200).json({
+          configured: true,
+          exam: requestedExam,
+          total: Number(examTotal[0]?.count ?? 0),
+          offset,
+          questions: examRows.map((row) => ({
+            id: String(row.id),
+            contentKey: String(row.content_key),
+            poolKey: String(row.pool_key),
+            question: row.payload,
+          })),
         });
       }
 
@@ -101,29 +176,63 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: 'Missing grade, subject, concept, difficulty, or track' });
       }
 
-      const totalRows = await sql`
-        SELECT COUNT(*)::int AS count
-        FROM bank_questions
-        WHERE grade = ${grade}
-          AND subject = ${subject}
-          AND concept_id = ${conceptId}
-          AND difficulty = ${difficulty}
-          AND (track = ${track} OR payload->'boards' ? ${track})
-      `;
-      const rows = await sql`
-        SELECT id, content_key, pool_key, payload
-        FROM bank_questions
-        WHERE grade = ${grade}
-          AND subject = ${subject}
-          AND concept_id = ${conceptId}
-          AND difficulty = ${difficulty}
-          AND (track = ${track} OR payload->'boards' ? ${track})
-        ORDER BY created_at ASC
-        LIMIT ${limit}
-        OFFSET ${offset}
-      `;
+      const serveTrack = examBankFor(track) ?? track;
+      const examOnly = Boolean(examBankFor(track));
+      const totalRows = examOnly
+        ? await sql`
+            SELECT COUNT(*)::int AS count
+            FROM bank_questions
+            WHERE grade = ${grade}
+              AND subject = ${subject}
+              AND concept_id = ${conceptId}
+              AND difficulty = ${difficulty}
+              AND track = ${serveTrack}
+          `
+        : await sql`
+            SELECT COUNT(*)::int AS count
+            FROM bank_questions
+            WHERE grade = ${grade}
+              AND subject = ${subject}
+              AND concept_id = ${conceptId}
+              AND difficulty = ${difficulty}
+              AND (track = ${track} OR payload->'boards' ? ${track})
+              AND track NOT IN (
+                'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+                'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
+              )
+          `;
+      const rows = examOnly
+        ? await sql`
+            SELECT id, content_key, pool_key, payload
+            FROM bank_questions
+            WHERE grade = ${grade}
+              AND subject = ${subject}
+              AND concept_id = ${conceptId}
+              AND difficulty = ${difficulty}
+              AND track = ${serveTrack}
+            ORDER BY created_at ASC
+            LIMIT ${limit}
+            OFFSET ${offset}
+          `
+        : await sql`
+            SELECT id, content_key, pool_key, payload
+            FROM bank_questions
+            WHERE grade = ${grade}
+              AND subject = ${subject}
+              AND concept_id = ${conceptId}
+              AND difficulty = ${difficulty}
+              AND (track = ${track} OR payload->'boards' ? ${track})
+              AND track NOT IN (
+                'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+                'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
+              )
+            ORDER BY created_at ASC
+            LIMIT ${limit}
+            OFFSET ${offset}
+          `;
       return res.status(200).json({
         configured: true,
+        exam: examOnly ? serveTrack : undefined,
         total: Number(totalRows[0]?.count ?? 0),
         offset,
         questions: rows.map((row) => ({
@@ -141,6 +250,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       let stored = 0;
       let reused = 0;
       for (const row of incoming) {
+        const storedTrack = examBankFor(row.track) ?? row.track;
         const existing = await sql`
           SELECT id FROM bank_questions
           WHERE content_key = ${row.contentKey} OR id = ${row.id}
@@ -162,7 +272,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             ${row.subject},
             ${row.conceptId},
             ${row.difficulty},
-            ${row.track},
+            ${storedTrack},
             ${JSON.stringify(row.question)}::jsonb
           )
           ON CONFLICT (content_key) DO NOTHING

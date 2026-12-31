@@ -1,0 +1,138 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { EXAM_BANK_IDS, boardsForExamBank, canonicalExamTrack, questionBelongsToExamBank } from './examBanks';
+import { generatePoolQuestion } from './generators';
+import { pickQuestionDeck } from './questionPicker';
+import { questionContentKey } from './questionContent';
+import { getSubjectsForGrade } from './curriculum';
+import { resetSharedQuestionPoolForTests } from './sharedQuestionPool';
+import { bindKidQuestionState, resetKidQuestionStateForTests } from './readyPool';
+import { hasRequiredQuestionTags } from './questionTags';
+import { trackHasQuestions } from './curriculumSelection';
+import type { CurriculumTrackId, Grade } from '../types/game';
+import './questionBank';
+
+const PICKS: CurriculumTrackId[] = [
+  'eamcet',
+  'jee',
+  'iit',
+  'jee-main',
+  'jee-advanced',
+  'neet',
+  'sat',
+  'act',
+  'ap',
+  'gcse',
+  'a-level',
+  'psle',
+  'o-level',
+  'gaokao',
+  'japan-common-test',
+];
+
+function playExamSets(track: CurriculumTrackId, grade: Grade, sets: number) {
+  resetSharedQuestionPoolForTests();
+  resetKidQuestionStateForTests();
+  const focusSubjects = getSubjectsForGrade(grade);
+  bindKidQuestionState({
+    grade,
+    difficulty: 1,
+    questionSeed: 19,
+    curriculumMode: 'custom',
+    curriculumTracks: [track],
+    board: 'combined',
+    focusSubjects,
+  });
+  let seen: string[] = [];
+  const contents = new Set<string>();
+  let repeats = 0;
+  const deckQuestions = [];
+  for (let set = 0; set < sets; set += 1) {
+    const picked = pickQuestionDeck(grade, 'combined', {
+      count: 5,
+      seenKeys: seen,
+      difficulty: 1,
+      hardUnseen: true,
+      focusSubjects,
+      curriculumMode: 'custom',
+      curriculumTracks: [track],
+    });
+    expect(picked.deck.length).toBe(5);
+    for (const question of picked.deck) {
+      const key = questionContentKey(question);
+      if (contents.has(key)) repeats += 1;
+      contents.add(key);
+      deckQuestions.push(question);
+    }
+    seen = picked.seenKeys;
+  }
+  return { repeats, unique: contents.size, deckQuestions };
+}
+
+describe('separate exam question banks', () => {
+  beforeEach(() => {
+    resetSharedQuestionPoolForTests();
+    resetKidQuestionStateForTests();
+  });
+
+  it('marks every requested exam as playable', () => {
+    for (const track of PICKS) {
+      expect(trackHasQuestions(track), track).toBe(true);
+    }
+    expect(trackHasQuestions('usa')).toBe(false);
+    expect(trackHasQuestions('uk')).toBe(false);
+  });
+
+  it('generates at least 1000 unique questions for each exam bank', () => {
+    for (const bank of EXAM_BANK_IDS) {
+      const keys = new Set<string>();
+      const grade: Grade = 11;
+      for (let index = 0; index < 1000; index += 1) {
+        const question = generatePoolQuestion(
+          { conceptId: 'algebra', subject: 'math', grade, difficulty: 1, track: bank },
+          index
+        );
+        expect(question, `${bank} ${index}`).not.toBeNull();
+        expect(hasRequiredQuestionTags(question!)).toBe(true);
+        expect(questionBelongsToExamBank(question!.boards, bank)).toBe(true);
+        keys.add(questionContentKey(question!));
+      }
+      expect(keys.size, bank).toBeGreaterThanOrEqual(1000);
+    }
+  });
+
+  it('serves only the chosen exam and does not repeat unused wording', () => {
+    for (const track of ['eamcet', 'jee', 'iit', 'neet', 'sat'] as CurriculumTrackId[]) {
+      const bank = canonicalExamTrack(track);
+      const result = playExamSets(track, 11, 8);
+      expect(result.repeats, track).toBe(0);
+      expect(result.unique, track).toBe(40);
+      for (const question of result.deckQuestions) {
+        expect(questionBelongsToExamBank(question.boards, bank as (typeof EXAM_BANK_IDS)[number]), track).toBe(true);
+        expect(question.boards.some((board) => board === 'cbse' || board === 'icse' || board === 'telangana')).toBe(false);
+      }
+    }
+  });
+
+  it('lets JEE Main and JEE Advanced share the JEE bank and keeps IIT separate', () => {
+    const main = playExamSets('jee-main', 12, 2);
+    const advanced = playExamSets('jee-advanced', 12, 2);
+    const iit = playExamSets('iit', 12, 2);
+    expect(main.deckQuestions.every((question) => question.boards.includes('jee'))).toBe(true);
+    expect(advanced.deckQuestions.every((question) => question.boards.includes('jee'))).toBe(true);
+    expect(iit.deckQuestions.every((question) => question.boards.includes('iit'))).toBe(true);
+    expect(iit.deckQuestions.some((question) => question.boards.includes('jee'))).toBe(false);
+    expect(boardsForExamBank('jee')).toEqual(['jee', 'jee-main', 'jee-advanced']);
+  });
+
+  it('does not serve class questions for an exam-only pick', () => {
+    const eamcet = pickQuestionDeck(8, 'combined', {
+      count: 6,
+      curriculumMode: 'custom',
+      curriculumTracks: ['eamcet'],
+      hardUnseen: true,
+    }).deck;
+    expect(eamcet.length).toBe(6);
+    expect(eamcet.every((question) => question.boards.includes('eamcet'))).toBe(true);
+    expect(eamcet.some((question) => question.boards.includes('cbse'))).toBe(false);
+  });
+});
