@@ -38,3 +38,4 @@ astrobubby-plans-and-artifacts.zip
 *.njsproj
 *.sln
 *.sw?
+.vercel
