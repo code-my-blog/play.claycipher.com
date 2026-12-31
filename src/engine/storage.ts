@@ -12,6 +12,7 @@ import { hydrateSharedQuestionPool } from './sharedQuestionPool';
 import './generators';
 import { mergeMilestones, normalizeMilestones } from './milestones';
 import { defaultRankState, hydrateRankFromSets, mergeRankState, normalizeRankState } from './ranks';
+import { DEFAULT_PROMOTION_BAR, normalizePlayLevel, normalizePromotionBar } from './promotion';
 import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
 import {
   addAttemptCount,
@@ -64,6 +65,8 @@ export function createDefaultProgress(): PlayerProgress {
     negativeMarking: false,
     focusMode: false,
     timedSets: false,
+    promotionBarPercent: DEFAULT_PROMOTION_BAR,
+    playLevel: 1,
     adaptiveLevels: {},
     seenQuestionKeys: [],
     lastQuestionKey: null,
@@ -135,6 +138,8 @@ export function loadProgress(): PlayerProgress {
       negativeMarking: Boolean(parsed.negativeMarking),
       focusMode: Boolean(parsed.focusMode),
       timedSets: Boolean(parsed.timedSets),
+      promotionBarPercent: normalizePromotionBar(parsed.promotionBarPercent),
+      playLevel: normalizePlayLevel(parsed.playLevel),
       adaptiveLevels: parsed.adaptiveLevels ?? {},
       seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-2000) : [],
       lastQuestionKey: parsed.lastQuestionKey ?? null,
@@ -195,6 +200,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     difficulty: defaults.difficulty,
     negativeMarking: defaults.negativeMarking,
     timedSets: defaults.timedSets,
+    promotionBarPercent: defaults.promotionBarPercent,
     adaptiveLevels: {},
     preferencesSet: false,
     preferencesCleared: true,
@@ -371,6 +377,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
     milestones: mergeMilestones(local.milestones, remote.milestones),
     completedSets: mergeCompletedSets(local.completedSets, remote.completedSets),
     ...mergeRankState(normalizeRankState(local), remote),
+    playLevel: Math.max(normalizePlayLevel(local.playLevel), normalizePlayLevel(remote.playLevel)),
     ...mergedPreferences(local, remote),
     modeChosen:
       Boolean(local.preferencesCleared) && !local.preferencesSet
@@ -382,7 +389,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
 function mergedPreferences(
   local: PlayerProgress,
   remote: Partial<PlayerProgress>
-): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'adaptiveLevels'> {
+): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'promotionBarPercent' | 'adaptiveLevels'> {
   const localCleared = Boolean(local.preferencesCleared) && !local.preferencesSet;
   const remoteCleared = Boolean(remote.preferencesCleared) && !remote.preferencesSet;
   if (localCleared) {
@@ -394,6 +401,7 @@ function mergedPreferences(
       difficulty: local.difficulty,
       negativeMarking: local.negativeMarking,
       timedSets: Boolean(local.timedSets),
+      promotionBarPercent: normalizePromotionBar(local.promotionBarPercent),
       adaptiveLevels: local.adaptiveLevels ?? {},
     };
   }
@@ -406,6 +414,7 @@ function mergedPreferences(
       difficulty: remote.difficulty ?? local.difficulty,
       negativeMarking: Boolean(remote.negativeMarking),
       timedSets: Boolean(remote.timedSets),
+      promotionBarPercent: normalizePromotionBar(remote.promotionBarPercent ?? local.promotionBarPercent),
       adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
     };
   }
@@ -417,6 +426,9 @@ function mergedPreferences(
     difficulty: local.preferencesSet ? local.difficulty : (remote.difficulty ?? local.difficulty),
     negativeMarking: local.preferencesSet ? local.negativeMarking : Boolean(remote.negativeMarking),
     timedSets: local.preferencesSet ? Boolean(local.timedSets) : Boolean(remote.timedSets),
+    promotionBarPercent: local.preferencesSet
+      ? normalizePromotionBar(local.promotionBarPercent)
+      : normalizePromotionBar(remote.promotionBarPercent ?? local.promotionBarPercent),
     adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
   };
 }

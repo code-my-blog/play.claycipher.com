@@ -1823,6 +1823,15 @@ button.achievements-stat {
   margin-top: 4px;
 }
 
+.post-set-choice {
+  width: 100%;
+}
+
+.post-set-choice .end-set-note {
+  text-align: center;
+  margin: 0 0 10px;
+}
+
 .boss-intro {
   margin-bottom: 14px;
   padding: 14px;

@@ -181,6 +181,8 @@ export interface PlayerProgress {
   negativeMarking: boolean;
   focusMode: boolean;
   timedSets: boolean;
+  promotionBarPercent: number;
+  playLevel: number;
   adaptiveLevels: Record<string, DifficultyId>;
   seenQuestionKeys: string[];
   lastQuestionKey: string | null;
