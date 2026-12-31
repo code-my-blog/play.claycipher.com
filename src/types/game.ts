@@ -2,6 +2,10 @@ export type Grade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export type AgeTier = 'junior' | 'explorer' | 'scholar';
 
+export type CurriculumTrackId = 'cbse' | 'icse' | 'telangana' | 'japan' | 'china' | 'singapore';
+
+export type CurriculumMode = 'all-india' | 'mix-all' | 'custom';
+
 export type BoardTrack = 'combined' | 'cbse' | 'icse' | 'telangana';
 
 export type SubjectId = 'math' | 'science' | 'physics' | 'chemistry' | 'biology' | 'english';
@@ -18,7 +22,7 @@ export interface ChapterNode {
   planetName: string;
   subject: SubjectId;
   grades: [Grade, Grade]; // inclusive range
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   summary: string;
 }
 
@@ -27,7 +31,7 @@ export interface QuizQuestion {
   subject: SubjectId;
   chapterId?: string;
   grades: [Grade, Grade];
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   prompt: string;
   /** Optional KaTeX formula displayed prominently below prompt */
   formula?: string;
@@ -51,7 +55,7 @@ export interface ChemLabPuzzle {
   title: string;
   subtitle: string;
   grades: [Grade, Grade];
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   terms: ChemTerm[];
   solution: number[];
   hint: string;
@@ -67,7 +71,7 @@ export interface RupeeLabPuzzle {
   targetRupees: number;
   coins: number[];
   grades: [Grade, Grade];
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   hint: string;
 }
 
@@ -81,7 +85,7 @@ export interface ForceLabPuzzle {
   targetNet: number; // positive = right, negative = left, 0 = balanced
   adjustableSide: 'left' | 'right';
   grades: [Grade, Grade];
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   hint: string;
   explanation: string;
 }
@@ -95,7 +99,7 @@ export interface SentenceLabPuzzle {
   wordBank: string[];
   expectedTokens: string[];
   grades: [Grade, Grade];
-  boards: Exclude<BoardTrack, 'combined'>[];
+  boards: CurriculumTrackId[];
   hint: string;
   explanation: string;
 }
@@ -152,6 +156,8 @@ export interface PlayerProgress {
   playerName: string;
   grade: Grade;
   board: BoardTrack;
+  curriculumMode?: CurriculumMode;
+  curriculumTracks?: CurriculumTrackId[];
   theme: ThemeId;
   mode: GameModeId;
   xp: number;
@@ -188,4 +194,8 @@ export interface PlayerProgress {
   completedSets: CompletedSet[];
   rankId: RankId;
   rankSetPercents: number[];
+  questionSeed: number;
+  readyQuestionIds: string[];
+  readyPoolCursor: number;
+  perfectReadyBoost: boolean;
 }

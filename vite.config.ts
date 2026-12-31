@@ -13,7 +13,7 @@ export default defineConfig({
         name: 'AstroBubby',
         short_name: 'AstroBubby',
         description:
-          'Play interactive Math, Physics, Chemistry, Biology, and English games for Classes 1 to 12.',
+          "I'm AstroBubby. Play Math, Physics, Chemistry, Biology, and English with me in Classes 1 to 12.",
         theme_color: '#0B1530',
         background_color: '#0B1530',
         display: 'standalone',

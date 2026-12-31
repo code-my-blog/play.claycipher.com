@@ -46,19 +46,19 @@ export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchi
         </button>
 
         <div className="hud-stats">
-          <button id="hud-stars-btn" type="button" className="stat-chip accent" title="Stars and progress" onClick={onOpenAchievements}>
+          <button id="hud-stars-btn" type="button" className="stat-chip accent" title="Stars and progress" aria-label="Open achievements from stars" onClick={onOpenAchievements}>
             <Star size={14} fill="currentColor" /> {progress.stars}
           </button>
-          <button id="hud-streak-btn" type="button" className="stat-chip" title="Streak and progress" onClick={onOpenAchievements}>
+          <button id="hud-streak-btn" type="button" className="stat-chip" title="Streak and progress" aria-label="Open achievements from streak" onClick={onOpenAchievements}>
             <Flame size={14} color="#ff4d4f" fill="#ff4d4f" /> {progress.streak}
           </button>
-          <button id="hud-fire-btn" type="button" className="stat-chip fire-chip" title="Fire and progress" onClick={onOpenAchievements}>
+          <button id="hud-fire-btn" type="button" className="stat-chip fire-chip" title="Fire and progress" aria-label="Open achievements from fire" onClick={onOpenAchievements}>
             <span className="fire-meter" aria-hidden="true">
               <span className="fire-meter-fill" style={{ width: `${Math.max(0, Math.min(100, progress.fire ?? 0))}%` }} />
             </span>
             {progress.fire ?? 0}
           </button>
-          <button id="hud-score-btn" type="button" className="stat-chip" title="Score and progress" onClick={onOpenAchievements}>
+          <button id="hud-score-btn" type="button" className="stat-chip" title="Score and progress" aria-label="Open achievements from score" onClick={onOpenAchievements}>
             <Trophy size={14} color="#0057ff" /> {progress.overallScore?.points ?? progress.overallScore?.correct ?? progress.totalCorrect}
           </button>
 

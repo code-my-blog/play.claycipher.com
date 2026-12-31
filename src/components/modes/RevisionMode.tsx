@@ -8,7 +8,7 @@ import { questionKey } from '../../engine/questionPicker';
 import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
-import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
@@ -22,6 +22,8 @@ interface RevisionModeProps {
   path: RevisionPath;
   grade: Grade;
   board: BoardTrack;
+  curriculumMode?: CurriculumMode;
+  curriculumTracks?: CurriculumTrackId[];
   onAnswer: (
     subject: SubjectId,
     isCorrect: boolean,
@@ -51,6 +53,8 @@ export function RevisionMode({
   path,
   grade,
   board,
+  curriculumMode,
+  curriculumTracks,
   onAnswer,
   onAttemptComplete,
   scoredQuestionKeys,
@@ -87,7 +91,8 @@ export function RevisionMode({
   const [timerKey, setTimerKey] = useState('revise-start');
 
   const subjectsForGrade = useMemo(() => getSubjectsForGrade(sessionGrade), [sessionGrade]);
-  const chapters = useMemo(() => getChaptersFor(sessionGrade, board), [sessionGrade, board]);
+  const chapters = useMemo(() => getChaptersFor(sessionGrade, board, curriculumTracks), [sessionGrade, board, curriculumTracks]);
+  const trackOptions = { curriculumMode, curriculumTracks };
   const concepts = useMemo(
     () => CONCEPTS.filter((concept) => subjectsForGrade.includes(concept.subject) || concept.subject === 'science'),
     [subjectsForGrade]
@@ -115,6 +120,7 @@ export function RevisionMode({
         difficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
+        ...trackOptions,
       };
     }
     if (topicKind === 'chapter' && chapterId) {
@@ -128,6 +134,7 @@ export function RevisionMode({
         difficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
+        ...trackOptions,
       };
     }
     if (topicKind === 'concept') {
@@ -141,6 +148,7 @@ export function RevisionMode({
         difficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
+        ...trackOptions,
       };
     }
     return {
@@ -151,6 +159,7 @@ export function RevisionMode({
       difficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
+      ...trackOptions,
     };
   }
 
@@ -263,7 +272,7 @@ export function RevisionMode({
             overallScore={overallScore}
             actions={
               <button type="button" className="btn btn-primary" onClick={() => { setRoundDone(false); setStarted(false); setFinishedSet(null); }}>
-                Choose another set
+                Choose another set with me
               </button>
             }
           />
@@ -277,10 +286,10 @@ export function RevisionMode({
       <section className="game-card" aria-label={path === 'exam' ? 'Exam revision' : 'Topic revision'}>
         <div className="game-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <p className="preference-kicker">{path === 'exam' ? 'Test prep' : 'Revise again'}</p>
-            <h2 style={{ margin: '4px 0 6px' }}>{path === 'exam' ? 'Prepare for a test or exam' : 'Revise a subject, chapter, or concept'}</h2>
+            <p className="preference-kicker">{path === 'exam' ? "Let's prep for a test" : 'Come revise with me'}</p>
+            <h2 style={{ margin: '4px 0 6px' }}>{path === 'exam' ? "I'll help you get ready for a test" : 'Pick a subject, chapter, or concept to revise'}</h2>
             <p className="preference-lead" style={{ margin: 0 }}>
-              Pick any subject, chapter, or concept. I&apos;ll look for questions you have not seen yet. Your scores still add up.
+              Pick any subject, chapter, or concept. I&apos;ll look for questions you have not seen yet. Every class stays open, and your scores still add up.
             </p>
           </div>
 
@@ -370,7 +379,7 @@ export function RevisionMode({
             disabled={path === 'topic' && topicKind === 'chapter' && !chapterId}
           >
             {path === 'exam' ? <GraduationCap size={16} /> : <BookOpen size={16} />}
-            {path === 'exam' ? 'Start exam revision' : 'Start revision'}
+            {path === 'exam' ? 'Start exam prep with me' : 'Start revising with me'}
           </button>
         </div>
       </section>
@@ -423,17 +432,17 @@ export function RevisionMode({
         <HintNudge resetKey={currentQ.id + String(idx)} active={selectedOpt === null && !showHint} onAccept={() => setShowHint(true)} />
         {showHint && selectedOpt === null && (
           <div className="feedback-banner">
-            <strong>Hint:</strong> {currentQ.hint}
+            <strong>Here&apos;s a hint:</strong> {currentQ.hint}
           </div>
         )}
         {selectedOpt !== null && (
           <div className={`feedback-banner ${selectedOpt === currentQ.correctIndex ? 'success' : 'error'}`}>
             <strong>
               {practiceOnly
-                ? 'Practice only — this question was already scored.'
+                ? 'This is practice. I already counted this question, so your stored score stays the same.'
                 : selectedOpt === currentQ.correctIndex
-                  ? 'Spot on!'
-                  : 'Good try — here’s the step:'}
+                  ? "Yes! That's it."
+                  : "Good try. Here's how I got it:"}
             </strong>{' '}
             {currentQ.explanation}
           </div>

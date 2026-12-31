@@ -8,7 +8,7 @@ import { questionKey } from '../../engine/questionPicker';
 import { formatScore, type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
-import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
@@ -18,6 +18,8 @@ import { SetTimer } from '../SetTimer';
 interface OrbitSprintModeProps {
   grade: Grade;
   board: BoardTrack;
+  curriculumMode?: CurriculumMode;
+  curriculumTracks?: CurriculumTrackId[];
   completedChapters: string[];
   onAnswer: (
     subject: SubjectId,
@@ -47,6 +49,8 @@ interface OrbitSprintModeProps {
 export function OrbitSprintMode({
   grade,
   board,
+  curriculumMode,
+  curriculumTracks,
   completedChapters,
   onAnswer,
   onChapterComplete,
@@ -65,7 +69,8 @@ export function OrbitSprintMode({
   onDeckServed,
   onSetComplete,
 }: OrbitSprintModeProps) {
-  const chapters = useMemo(() => getChaptersFor(grade, board), [grade, board]);
+  const chapters = useMemo(() => getChaptersFor(grade, board, curriculumTracks), [grade, board, curriculumTracks]);
+  const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
   const blockedRef = useRef(blockedKeys);
@@ -73,7 +78,7 @@ export function OrbitSprintMode({
     adaptiveRef.current = adaptiveLevels;
     blockedRef.current = blockedKeys;
   }, [adaptiveLevels, blockedKeys]);
-  const roundKey = `${grade}:${board}:${difficulty}:${focusSubjects.join(',')}`;
+  const roundKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}`;
   // null means "Random All-Subjects Mix"
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
@@ -85,6 +90,7 @@ export function OrbitSprintMode({
       difficulty,
       adaptiveLevels,
       hardUnseen: true,
+      ...trackOptions,
     }).deck
   );
   const [idx, setIdx] = useState(0);
@@ -112,6 +118,7 @@ export function OrbitSprintMode({
         difficulty,
         adaptiveLevels,
         hardUnseen: true,
+        ...trackOptions,
       }).deck
     );
     setIdx(0);
@@ -146,6 +153,7 @@ export function OrbitSprintMode({
       }),
       adaptiveLevels,
       hardUnseen: true,
+      ...trackOptions,
     });
     onDeckServed(picked.seenKeys, picked.lastKey);
     setActiveChapterId(chapterId);
@@ -213,6 +221,7 @@ export function OrbitSprintMode({
       difficulty: target,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
+      ...trackOptions,
     });
   }
 
@@ -274,7 +283,7 @@ export function OrbitSprintMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.orbitBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Orbit Sprint</h1>
-          <p className="scene-banner-sub">Tap Chapter to pick a station or a Random Mix. I keep every chapter open.</p>
+          <p className="scene-banner-sub">Tap Chapter to pick a station or a Random Mix. Every chapter stays open, and your scores keep adding up.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
@@ -313,7 +322,7 @@ export function OrbitSprintMode({
                 actions={
                   <>
                     <button type="button" className="btn btn-primary" onClick={() => startRound(activeChapterId)}>
-                      Play Fresh Round
+                      Play a fresh round with me
                     </button>
                     <button type="button" className="btn btn-accent" onClick={() => startRound(null)}>
                       <Shuffle size={16} /> Random Mix
@@ -386,7 +395,7 @@ export function OrbitSprintMode({
 
                 {showHint && selectedOpt === null && (
                   <div className="feedback-banner">
-                    <strong>Hint:</strong> {currentQ.hint}
+                    <strong>Here&apos;s a hint:</strong> {currentQ.hint}
                   </div>
                 )}
 
@@ -394,10 +403,10 @@ export function OrbitSprintMode({
                   <div className={`feedback-banner ${selectedOpt === currentQ.correctIndex ? 'success' : 'error'}`}>
                     <strong>
                       {practiceOnly
-                        ? 'Practice only — this question was already scored.'
+                        ? 'This is practice. I already counted this question, so your stored score stays the same.'
                         : selectedOpt === currentQ.correctIndex
-                          ? 'Spot on!'
-                          : 'Good try — here’s the step:'}
+                          ? "Yes! That's it."
+                          : "Good try. Here's how I got it:"}
                     </strong>{' '}
                     {currentQ.explanation}
                   </div>

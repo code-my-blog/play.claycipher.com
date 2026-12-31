@@ -8,7 +8,7 @@ import { questionKey } from '../../engine/questionPicker';
 import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
-import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
@@ -18,6 +18,8 @@ import { SetTimer } from '../SetTimer';
 interface StarBridgeModeProps {
   grade: Grade;
   board: BoardTrack;
+  curriculumMode?: CurriculumMode;
+  curriculumTracks?: CurriculumTrackId[];
   defeatedBosses: string[];
   onAnswer: (
     subject: SubjectId,
@@ -46,6 +48,8 @@ interface StarBridgeModeProps {
 export function StarBridgeMode({
   grade,
   board,
+  curriculumMode,
+  curriculumTracks,
   defeatedBosses,
   onAnswer,
   onBossDefeated,
@@ -63,6 +67,7 @@ export function StarBridgeMode({
   onDeckServed,
   onSetComplete,
 }: StarBridgeModeProps) {
+  const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
   const blockedRef = useRef(blockedKeys);
@@ -80,11 +85,12 @@ export function StarBridgeMode({
       difficulty,
       adaptiveLevels,
       hardUnseen: true,
+      ...trackOptions,
     });
     onDeckServed(picked.seenKeys, picked.lastKey);
     return picked.deck;
   }
-  const battleKey = `${grade}:${board}:${difficulty}:${focusSubjects.join(',')}`;
+  const battleKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}`;
   const [bossIdx, setBossIdx] = useState(0);
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
 
@@ -99,6 +105,7 @@ export function StarBridgeMode({
       difficulty,
       adaptiveLevels,
       hardUnseen: true,
+      ...trackOptions,
     }).deck
   );
   const [qIdx, setQIdx] = useState(0);
@@ -184,6 +191,7 @@ export function StarBridgeMode({
       difficulty: target,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
+      ...trackOptions,
     });
     if (picked.deck[0]) onDeckServed(picked.seenKeys, picked.lastKey);
 
@@ -217,7 +225,7 @@ export function StarBridgeMode({
     );
 
     if (alreadyScored) {
-      setBattleLog('Practice move — this question was already scored, so the stored total stays the same.');
+      setBattleLog("This is practice. I already counted this question, so the stored total stays the same. Hit my shield if you want another go.");
       window.setTimeout(() => {
         if (isCorrect) advanceAfterHit();
         else setLocked(false);
@@ -250,7 +258,7 @@ export function StarBridgeMode({
         setBattleLog(boss.victoryLine);
       } else {
         onAnswer(currentQ.subject, true, 0, currentQ, key);
-        setBattleLog(`Direct Hit! AstroBubby fired a Formula Beam (−${dmg} HP). ${currentQ.explanation}`);
+        setBattleLog(`You hit my shield! That took ${dmg} HP. ${currentQ.explanation}`);
         window.setTimeout(() => advanceAfterHit(), 1100);
       }
     } else {
@@ -342,7 +350,8 @@ export function StarBridgeMode({
           <p className="preference-kicker">Star Bridge</p>
           <h2>I&apos;m {boss.name}</h2>
           <p>
-            Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. I stay open, and there is no paywall. {BOSS_ROSTER.filter((item) => item.id !== boss.id)
+            Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. I stay open, and there is no paywall.{' '}
+            {BOSS_ROSTER.filter((item) => item.id !== boss.id)
               .map((item) => item.name)
               .join(' and ')}{' '}
             stays open too.
@@ -395,25 +404,25 @@ export function StarBridgeMode({
           <SetTimer timed={timedSets} active={!isVictory} resetKey={timerKey} />
         </div>
         <div className={`feedback-banner ${isVictory ? 'success' : ''}`} style={{ marginTop: 0, marginBottom: 16 }}>
-          <strong>{isVictory ? 'VICTORY: ' : 'Bridge Log: '}</strong>
+          <strong>{isVictory ? 'You won: ' : 'I say: '}</strong>
           {battleLog}
         </div>
 
         {isVictory && finishedSet ? (
           <div className="boss-victory">
-            <p className="preference-kicker">Victory</p>
-            <h2>{boss.name} is beaten</h2>
-            <p>{boss.victoryLine} I stay open if you want a rematch.</p>
+            <p className="preference-kicker">You did it</p>
+            <h2>You beat me!</h2>
+            <p>{boss.victoryLine} I stay open if you want a rematch. There is still no paywall.</p>
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
             actions={
               <>
                 <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
-                  Challenge Next Guardian
+                  Meet the next guardian
                 </button>
                 <button type="button" className="btn btn-accent" onClick={() => initBattle(bossIdx, subjectFilter)}>
-                  <RotateCcw size={15} /> Rematch
+                  <RotateCcw size={15} /> Try me again
                 </button>
               </>
             }
@@ -446,7 +455,7 @@ export function StarBridgeMode({
 
             {showHint && (
               <div className="feedback-banner" style={{ marginBottom: 12 }}>
-                <strong>Hint:</strong> {currentQ.hint}
+                <strong>Here&apos;s a hint:</strong> {currentQ.hint}
               </div>
             )}
 

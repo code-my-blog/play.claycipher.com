@@ -1,6 +1,15 @@
-import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
+import type { CurriculumMode, CurriculumTrackId, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
 import { applyAdaptiveResult } from './adaptive';
+import {
+  ALL_INDIA_TRACKS,
+  applyCurriculumSelection,
+  normalizeCurriculumFields,
+  resolveCurriculumSelection,
+} from './curriculumSelection';
 import { applyMastery, conceptsForQuestion } from './mastery';
+import { bindKidQuestionState, newQuestionSeed, prepareReadyPool } from './readyPool';
+import { hydrateSharedQuestionPool } from './sharedQuestionPool';
+import './generators';
 import { mergeMilestones, normalizeMilestones } from './milestones';
 import { defaultRankState, hydrateRankFromSets, mergeRankState, normalizeRankState } from './ranks';
 import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
@@ -31,6 +40,8 @@ export function createDefaultProgress(): PlayerProgress {
     playerName: 'Astro Explorer',
     grade: 8,
     board: 'combined',
+    curriculumMode: 'all-india',
+    curriculumTracks: [...ALL_INDIA_TRACKS],
     theme: 'cosmic',
     mode: 'lab',
     xp: 0,
@@ -66,18 +77,50 @@ export function createDefaultProgress(): PlayerProgress {
     milestones: [],
     completedSets: [],
     ...defaultRankState(),
+    questionSeed: 0,
+    readyQuestionIds: [],
+    readyPoolCursor: 0,
+    perfectReadyBoost: false,
   };
 }
+
+function withQuestionBankState(progress: PlayerProgress, prepareReady = false): PlayerProgress {
+  hydrateSharedQuestionPool();
+  const curriculum = normalizeCurriculumFields(progress);
+  const next: PlayerProgress = {
+    ...progress,
+    ...curriculum,
+    questionSeed: progress.questionSeed > 0 ? progress.questionSeed : newQuestionSeed(),
+    readyQuestionIds: Array.isArray(progress.readyQuestionIds) ? progress.readyQuestionIds : [],
+    readyPoolCursor: typeof progress.readyPoolCursor === 'number' ? progress.readyPoolCursor : 0,
+    perfectReadyBoost: Boolean(progress.perfectReadyBoost),
+    seenQuestionKeys: Array.isArray(progress.seenQuestionKeys) ? progress.seenQuestionKeys.slice(-10000) : [],
+  };
+  const prepared = prepareReady ? prepareReadyPool(next) : next;
+  bindKidQuestionState(prepared);
+  return prepared;
+}
+
+export function updateCurriculumSelection(
+  progress: PlayerProgress,
+  mode: CurriculumMode,
+  tracks?: CurriculumTrackId[]
+): PlayerProgress {
+  return withQuestionBankState(applyCurriculumSelection(progress, mode, tracks), true);
+}
+
+export { applyCurriculumSelection, normalizeCurriculumFields, resolveCurriculumSelection };
 
 export function loadProgress(): PlayerProgress {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createDefaultProgress();
+    if (!raw) return withQuestionBankState(createDefaultProgress(), true);
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const defaults = createDefaultProgress();
     const loaded: PlayerProgress = {
       ...defaults,
       ...parsed,
+      ...normalizeCurriculumFields(parsed),
       // Returning players who already have a save should not be forced through first-visit again.
       landingSeen: parsed.landingSeen ?? Boolean(parsed.preferencesSet ?? true),
       preferencesSet:
@@ -117,24 +160,28 @@ export function loadProgress(): PlayerProgress {
       ...normalizeRankState(parsed),
     };
     if (parsed.rankId == null) {
-      return hydrateRankFromSets({ ...loaded, rankId: undefined as unknown as PlayerProgress['rankId'], rankSetPercents: [] });
+      return withQuestionBankState(
+        hydrateRankFromSets({ ...loaded, rankId: undefined as unknown as PlayerProgress['rankId'], rankSetPercents: [] }),
+        true
+      );
     }
-    return loaded;
+    return withQuestionBankState(loaded, true);
   } catch {
-    return createDefaultProgress();
+    return withQuestionBankState(createDefaultProgress(), true);
   }
 }
 
 export function saveProgress(progress: PlayerProgress): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    const next = withQuestionBankState(progress, (progress.readyQuestionIds?.length ?? 0) === 0);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage quota errors in private browsing modes
   }
 }
 
 export function resetProgress(): PlayerProgress {
-  const fresh = createDefaultProgress();
+  const fresh = withQuestionBankState(createDefaultProgress(), true);
   saveProgress(fresh);
   return fresh;
 }
@@ -161,10 +208,12 @@ export function rememberQuestions(prev: PlayerProgress, keys: string[], lastKey:
   for (const key of keys) {
     if (!merged.includes(key)) merged.push(key);
   }
+  const served = new Set(keys);
   return {
     ...prev,
-    seenQuestionKeys: merged.slice(-2000),
+    seenQuestionKeys: merged.slice(-10000),
     lastQuestionKey: lastKey,
+    readyQuestionIds: (prev.readyQuestionIds ?? []).filter((id) => !served.has(id)),
   };
 }
 
@@ -289,16 +338,26 @@ function unionKeys(left: string[] | undefined, right: string[] | undefined, cap:
 
 export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgress> | null | undefined): PlayerProgress {
   if (!remote) return local;
+  const curriculum = normalizeCurriculumFields({
+    board: local.curriculumMode ? local.board : (remote.board ?? local.board),
+    curriculumMode: local.curriculumMode ?? remote.curriculumMode,
+    curriculumTracks: local.curriculumTracks ?? remote.curriculumTracks,
+  });
   return {
     ...local,
     ...remote,
+    ...curriculum,
+    questionSeed: local.questionSeed > 0 ? local.questionSeed : (remote.questionSeed ?? local.questionSeed),
+    readyQuestionIds: unionKeys(local.readyQuestionIds, remote.readyQuestionIds, 72),
+    readyPoolCursor: Math.max(local.readyPoolCursor ?? 0, remote.readyPoolCursor ?? 0),
+    perfectReadyBoost: Boolean(local.perfectReadyBoost || remote.perfectReadyBoost),
     xp: Math.max(local.xp, remote.xp ?? 0),
     stars: Math.max(local.stars, remote.stars ?? 0),
     bestStreak: Math.max(local.bestStreak, remote.bestStreak ?? 0),
     totalAnswered: Math.max(local.totalAnswered, remote.totalAnswered ?? 0),
     totalCorrect: Math.max(local.totalCorrect, remote.totalCorrect ?? 0),
     fire: Math.max(local.fire ?? 0, remote.fire ?? 0),
-    seenQuestionKeys: unionKeys(local.seenQuestionKeys, remote.seenQuestionKeys, 2000),
+    seenQuestionKeys: unionKeys(local.seenQuestionKeys, remote.seenQuestionKeys, 10000),
     scoredQuestionKeys: unionKeys(local.scoredQuestionKeys, remote.scoredQuestionKeys, 2000),
     overallScore: mergeScoreBucket(local.overallScore, remote.overallScore),
     subjectScores: mergeScoreMaps(local.subjectScores, remote.subjectScores),

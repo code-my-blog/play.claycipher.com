@@ -11,9 +11,9 @@ interface PreferenceScreenProps {
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const DIFFICULTIES: { id: DifficultyId; label: string; detail: string }[] = [
-  { id: 1, label: 'Easy', detail: 'Gentle warm-up questions first' },
-  { id: 2, label: 'Medium', detail: 'A mix that asks for a bit more thinking' },
-  { id: 3, label: 'Challenge', detail: 'Harder questions appear first' },
+  { id: 1, label: 'Easy', detail: "I'll start you with gentle warm-ups" },
+  { id: 2, label: 'Medium', detail: "I'll mix in questions that ask for a bit more thinking" },
+  { id: 3, label: 'Challenge', detail: "I'll start you with harder questions" },
 ];
 
 export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
@@ -66,16 +66,16 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
         <div className="preference-hero">
           <img src={ART.hero} alt="" className="preference-mascot" />
           <div>
-            <p className="preference-kicker">Welcome, explorer</p>
-            <h1 id="preference-title">Pick how you want to play</h1>
+            <p className="preference-kicker">Hey, I&apos;m AstroBubby</p>
+            <h1 id="preference-title">How do you want to play with me?</h1>
             <p className="preference-lead">
-              Pick what you want to see first, and I&apos;ll start with those questions. I still keep every class, lab, and boss open.
+              Pick what you want to see first, and I&apos;ll start with those questions. Every class, lab, and boss still stays open.
             </p>
           </div>
         </div>
 
         <section className="preference-block">
-          <h2>Subjects to focus on</h2>
+          <h2>Subjects I should start with</h2>
           <div className="preference-chip-row">
             {availableSubjects.map((subject) => (
               <button
@@ -109,7 +109,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
         <section className="preference-block">
           <h2>Starting difficulty</h2>
           <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            This is only the starting point. After each answer, the next question for that subject or concept gets harder or easier.
+            This is only where we start. After each answer, I make the next question for that subject or concept harder or easier.
           </p>
           <div className="difficulty-grid">
             {DIFFICULTIES.map((item) => (
@@ -129,30 +129,59 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
         <section className="preference-block">
           <h2>Negative marking</h2>
           <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            Off by default. Turn it on if you want a wrong scored answer to subtract 1 point.
+            I leave this off unless you turn it on. If you turn it on, a wrong scored answer takes 1 point away. Classes, labs, chapters, and bosses stay open either way.
           </p>
-          <div className="preference-chip-row">
-            <button
-              type="button"
-              className={`subject-chip ${!negativeMarking ? 'active' : ''}`}
-              onClick={() => setNegativeMarking(false)}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={negativeMarking}
+            aria-label="Negative marking"
+            onClick={() => setNegativeMarking((current) => !current)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '8px 12px',
+              borderRadius: 999,
+              border: '2px solid var(--border-ink)',
+              background: negativeMarking ? 'var(--btn-accent-bg)' : 'var(--bg-subtle)',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 42,
+                height: 24,
+                borderRadius: 999,
+                border: '2px solid var(--border-ink)',
+                background: negativeMarking ? '#16a34a' : '#cbd5e1',
+                position: 'relative',
+                display: 'inline-block',
+              }}
             >
-              Off
-            </button>
-            <button
-              type="button"
-              className={`subject-chip ${negativeMarking ? 'active' : ''}`}
-              onClick={() => setNegativeMarking(true)}
-            >
-              On, minus 1
-            </button>
-          </div>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 1,
+                  left: negativeMarking ? 19 : 1,
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  background: '#fff',
+                  border: '1.5px solid var(--border-ink)',
+                }}
+              />
+            </span>
+            {negativeMarking ? 'On, minus 1' : 'Off'}
+          </button>
         </section>
 
         <section className="preference-block">
           <h2>Timed or untimed sets</h2>
           <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            Timed sets show a timer while you play. Untimed sets have no timer and no time penalty. You can change this later in settings.
+            If you pick timed, I&apos;ll show a timer while you play. Untimed means no timer and no time penalty. You can change this later in settings.
           </p>
           <div className="preference-chip-row">
             <button
@@ -175,6 +204,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
         <button type="button" className="btn btn-primary preference-start" onClick={handleStart}>
           <Sparkles size={16} /> Start playing
         </button>
+        <p className="app-copyright">© 2026 Clay Cipher. AstroBubby.</p>
       </div>
     </div>
   );

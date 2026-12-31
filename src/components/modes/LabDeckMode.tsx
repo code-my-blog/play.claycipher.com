@@ -113,7 +113,7 @@ export function LabDeckMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.labBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Lab Deck</h1>
-          <p className="scene-banner-sub">I have reactions, forces, coins, and word puzzles ready. Tap Lab when you want a different station.</p>
+          <p className="scene-banner-sub">I have reactions, forces, coins, and word puzzles ready. Tap Lab when you want a different station. Every lab stays open.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
@@ -230,7 +230,7 @@ function LabAssistFooter({
       )}
       {solved && alreadyScored ? (
         <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted)' }}>
-          Practice replay. The stored lab total stays the same.
+          This is a practice replay. I already counted this lab, so the stored lab total stays the same.
         </p>
       ) : null}
     </>
@@ -286,13 +286,13 @@ function ChemBalancerWorkbench({
   function handleCheck() {
     onCheck(formatChemEquation(puzzle, coeffs), isBalanced);
     if (isBalanced) {
-      setFeedback({ type: 'ok', text: `Balanced! ${puzzle.explanation}` });
+      setFeedback({ type: 'ok', text: `You balanced it! ${puzzle.explanation}` });
       if (!rewarded) {
         setRewarded(true);
         onSolved();
       }
     } else {
-      setFeedback({ type: 'err', text: 'Not quite balanced yet — compare each element on Left vs. Right pans!' });
+      setFeedback({ type: 'err', text: "We're not balanced yet. Check each element on the left pan and the right pan, then try again." });
     }
   }
 
@@ -450,7 +450,7 @@ function ForceBalanceWorkbench({
   function handleCheck() {
     onCheck(formatForceAnswer(leftF, rightF), net === puzzle.targetNet);
     if (net === puzzle.targetNet) {
-      setFeedback({ type: 'ok', text: `Thrusters locked! ${puzzle.explanation}` });
+      setFeedback({ type: 'ok', text: `You locked the thrusters! ${puzzle.explanation}` });
       if (!rewarded) {
         setRewarded(true);
         onSolved();
@@ -458,7 +458,7 @@ function ForceBalanceWorkbench({
     } else {
       setFeedback({
         type: 'err',
-        text: `Current net force is ${net === 0 ? '0 N' : `${Math.abs(net)} N ${net > 0 ? 'Right' : 'Left'}`}. Keep tuning!`,
+        text: `Right now the net force is ${net === 0 ? '0 N' : `${Math.abs(net)} N ${net > 0 ? 'Right' : 'Left'}`}. Keep tuning, then try me again.`,
       });
     }
   }
@@ -611,15 +611,15 @@ function RupeeMarketWorkbench({
   function handlePay() {
     onCheck(formatRupeeAnswer(tray), total === puzzle.targetRupees);
     if (total === puzzle.targetRupees) {
-      setFeedback({ type: 'ok', text: `Awesome! You paid exact change ₹${puzzle.targetRupees} for the ${puzzle.itemName}!` });
+      setFeedback({ type: 'ok', text: `Yes! You paid exactly ₹${puzzle.targetRupees} for the ${puzzle.itemName}.` });
       if (!rewarded) {
         setRewarded(true);
         onSolved();
       }
     } else if (total < puzzle.targetRupees) {
-      setFeedback({ type: 'err', text: `You have ₹${total}. Add ₹${puzzle.targetRupees - total} more!` });
+      setFeedback({ type: 'err', text: `You've put ₹${total} on the tray. Add ₹${puzzle.targetRupees - total} more, then try again.` });
     } else {
-      setFeedback({ type: 'err', text: `Oops! ₹${total} is ₹${total - puzzle.targetRupees} too much. Tap a coin on the tray to remove it.` });
+      setFeedback({ type: 'err', text: `₹${total} is ₹${total - puzzle.targetRupees} too much. Tap a coin on the tray to take it off, then try again.` });
     }
   }
 
@@ -631,7 +631,7 @@ function RupeeMarketWorkbench({
             {puzzle.itemEmoji} Buy the {puzzle.itemName} for ₹{puzzle.targetRupees}!
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'var(--text-muted)' }}>
-            Tap coins below to build exact Indian Rupee change (practice puzzle — never real money).
+            Tap coins to make exact Indian Rupee change with me. This is practice, never real money.
           </p>
         </div>
         <div
@@ -665,7 +665,7 @@ function RupeeMarketWorkbench({
       >
         {tray.length === 0 ? (
           <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Tap coins below to place them on your tray...
+            Tap a coin below, and I&apos;ll put it on your tray.
           </span>
         ) : (
           tray.map((c, idx) => (
@@ -756,13 +756,13 @@ function SentenceForgeWorkbench({
       chosen.every((tok, idx) => tok === puzzle.expectedTokens[idx]);
     onCheck(formatSentenceAnswer(chosen), ok);
     if (ok) {
-      setFeedback({ type: 'ok', text: `Spot on! ${puzzle.explanation}` });
+      setFeedback({ type: 'ok', text: `Yes, that sentence works! ${puzzle.explanation}` });
       if (!rewarded) {
         setRewarded(true);
         onSolved();
       }
     } else {
-      setFeedback({ type: 'err', text: 'Check the word order or verb form — tap any placed tile to remove it.' });
+      setFeedback({ type: 'err', text: 'Check the word order or the verb form. Tap a tile you placed to take it off, then try again.' });
     }
   }
 
@@ -792,7 +792,7 @@ function SentenceForgeWorkbench({
       >
         {chosen.length === 0 ? (
           <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontWeight: 600 }}>
-            Tap word tiles below in order...
+            Tap the word tiles in order, and I&apos;ll line them up here.
           </span>
         ) : (
           chosen.map((word) => (

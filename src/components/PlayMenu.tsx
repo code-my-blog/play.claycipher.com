@@ -37,6 +37,7 @@ export function PlayMenu({ mode, theme, onMode, onTheme }: PlayMenuProps) {
           className="btn"
           aria-expanded={open === 'modes'}
           aria-controls="mode-toggle-panel"
+          aria-haspopup="dialog"
           onClick={() => setOpen((value) => (value === 'modes' ? null : 'modes'))}
         >
           Mode: {modeLabel}
@@ -47,6 +48,7 @@ export function PlayMenu({ mode, theme, onMode, onTheme }: PlayMenuProps) {
           className="btn"
           aria-expanded={open === 'themes'}
           aria-controls="theme-toggle-panel"
+          aria-haspopup="dialog"
           onClick={() => setOpen((value) => (value === 'themes' ? null : 'themes'))}
         >
           <Palette size={16} />

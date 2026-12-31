@@ -52,7 +52,7 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <p className="preference-kicker">ClayCipher Games</p>
             <h1 id="landing-title">AstroBubby</h1>
             <p className="preference-lead">
-              I&apos;m AstroBubby. Play Math, Science, Physics, Chemistry, Biology, and English with me in Classes 1–12. Open any lab, orbit, or boss. I don&apos;t lock anything behind a purchase.
+              I&apos;m AstroBubby. Come play Math, Science, Physics, Chemistry, Biology, and English with me in Classes 1–12. Open any lab, orbit, or boss you like. I don&apos;t lock anything behind a purchase.
             </p>
           </div>
         </div>
@@ -68,10 +68,10 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
 
         <section className="landing-section">
           <h2>
-            <Swords size={18} /> Who are the bosses?
+            <Swords size={18} /> Meet the bosses
           </h2>
           <p>
-            Come to Star Bridge. Hit a shield with a correct answer. Miss, and the boss is still there. Try again. Both bosses stay open from the start, and neither sits behind a paywall.
+            Come find me on Star Bridge. I&apos;ll introduce you to both guardians. Hit a shield with a correct answer. Miss, and the boss is still there. Try again. Both stay open from the start, and neither sits behind a paywall.
           </p>
           <ul className="landing-list">
             {BOSS_ROSTER.map((boss) => (
@@ -87,16 +87,16 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <ShieldCheck size={18} /> Kid-safe rules
           </h2>
           <ul className="landing-list">
-            <li>Play is free. There are no ads, gems, paid coins, or locked chapters.</li>
-            <li>A Save Progress account is optional. Guests can play immediately.</li>
-            <li>No real name is required. A nickname is enough if you choose to save.</li>
-            <li>A parent email is optional and never required to play.</li>
-            <li>Guest progress stays on this device unless you sign in to save it.</li>
+            <li>I keep play free. No ads, no gems, no paid coins, and no locked chapters.</li>
+            <li>You can jump in as a guest right away. Save Progress is optional.</li>
+            <li>I don&apos;t need your real name. A nickname is enough if you want to save.</li>
+            <li>A parent email is optional. You never need one to play.</li>
+            <li>If you play as a guest, I keep your progress on this device unless you sign in to save it.</li>
             <li>I keep every class, lab, chapter, and boss open.</li>
-            <li>You start at Spark with 5 questions in a set. I open Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. I still keep every class, lab, chapter, and boss open. Your scores keep adding up.</li>
+            <li>You start with me at Spark, with 5 questions in a set. I move you to Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Every class, lab, chapter, and boss stays open. Your scores keep adding up.</li>
           </ul>
           <p className="landing-note">
-            Read the full{' '}
+            Want the full details? Open the{' '}
             <button type="button" className="landing-text-btn" onClick={onOpenPrivacy}>
               privacy page
             </button>{' '}
@@ -106,13 +106,13 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
 
         <section className="landing-section">
           <h2>
-            <Smartphone size={18} /> Play on a phone or tablet now
+            <Smartphone size={18} /> Play with me on a phone or tablet
           </h2>
           <p>
-            The website works in phone, iPad, and tablet browsers. Open <strong>play.claycipher.com</strong> and start playing. No download is required.
+            I work in phone, iPad, and tablet browsers. Open <strong>play.claycipher.com</strong> and start playing. You don&apos;t need a download.
           </p>
           {installed ? (
-            <p className="landing-note">This device is already using the home-screen app.</p>
+            <p className="landing-note">You already have me on this home screen.</p>
           ) : (
             <>
               {installEvent && (
@@ -122,9 +122,9 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
               )}
               <ul className="landing-list">
                 <li>
-                  <Tablet size={14} /> iPhone or iPad: open this page in Safari, tap Share, then Add to Home Screen.
+                  <Tablet size={14} /> On iPhone or iPad, open me in Safari, tap Share, then Add to Home Screen.
                 </li>
-                <li>Android phone or tablet: open this page in Chrome, tap the menu, then Add to Home screen or Install app.</li>
+                <li>On an Android phone or tablet, open me in Chrome, tap the menu, then Add to Home screen or Install app.</li>
               </ul>
             </>
           )}
@@ -135,23 +135,24 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
           <div className="landing-store-grid">
             <article className="landing-store-card">
               <strong>Google Play</strong>
-              <p>Recommended for Android phones and tablets once a public listing exists.</p>
-              <span>Not listed yet. There is no Play Store download link.</span>
+              <p>I&apos;ll recommend this for Android phones and tablets once a public listing exists.</p>
+              <span>I&apos;m not listed yet, so there is no Play Store download link.</span>
             </article>
             <article className="landing-store-card">
               <strong>App Store</strong>
-              <p>Recommended for iPhone and iPad once a public listing exists.</p>
-              <span>Not listed yet. There is no App Store download link.</span>
+              <p>I&apos;ll recommend this for iPhone and iPad once a public listing exists.</p>
+              <span>I&apos;m not listed yet, so there is no App Store download link.</span>
             </article>
           </div>
           <p className="landing-note">
-            Until those store pages are live, play in the browser or add AstroBubby to the home screen. Store submission still needs developer accounts.
+            Until those store pages are live, play me in the browser or add me to the home screen. Store submission still needs developer accounts.
           </p>
         </section>
 
         <p className="landing-disclaimer">
-          AstroBubby is a practice game, not a school exam or official board paper. Scores stay on this device for guests. Parents can review the privacy page before a child creates an optional save account.
+          I&apos;m a practice game, not a school exam or an official paper. If you play as a guest, I keep scores on this device. Parents can read the privacy page before you make an optional Save Progress account.
         </p>
+        <p className="landing-disclaimer">© 2026 Clay Cipher. AstroBubby.</p>
       </div>
     </div>
   );

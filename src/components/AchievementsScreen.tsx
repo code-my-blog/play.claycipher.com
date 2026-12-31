@@ -4,17 +4,28 @@ import { CONCEPTS } from '../engine/mastery';
 import {
   allReportQuestions,
   buildProgressReport,
+  findReportQuestion,
+  OPEN_PLAY_COPY,
   questionsForChapter,
   questionsForConcept,
+  questionsForSet,
   questionsForSubject,
+  REVIEW_SCORE_COPY,
   type ReportQuestion,
 } from '../engine/progressReport';
+import { gradeFromPercent } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
+import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
+import { formatElapsed } from '../engine/setTimer';
 import type { PlayerProgress, SubjectId } from '../types/game';
 
-type AchievementsView =
+export type AchievementsView =
   | { kind: 'overview' }
   | { kind: 'rank' }
+  | { kind: 'stars' }
+  | { kind: 'streak' }
+  | { kind: 'fire' }
+  | { kind: 'score' }
   | { kind: 'subject'; subject: SubjectId }
   | { kind: 'chapter'; chapterId: string }
   | { kind: 'concept'; conceptId: string }
@@ -49,68 +60,70 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
   }
 
   const set = view.kind === 'set' || view.kind === 'question' ? progress.completedSets?.find((item) => item.id === view.setId) : undefined;
-  const question = view.kind === 'question' ? set?.items[view.index] : undefined;
+  const questionRow = view.kind === 'question' ? findReportQuestion(progress, view.setId, view.index) : undefined;
+  const question = questionRow?.item ?? (view.kind === 'question' ? set?.items[view.index] : undefined);
 
   return (
-    <div className="preference-screen achievements-overlay" role="dialog" aria-modal="true" aria-label="Achievements and progress">
+    <div className="preference-screen achievements-overlay" role="dialog" aria-modal="true" aria-label="My achievements and progress">
       <div className="achievements-card">
         <div className="achievements-top">
           <button type="button" className="btn btn-sm" onClick={back}>
             {trail.length === 0 ? 'Close' : 'Back'}
           </button>
-          <p className="preference-kicker">Achievements and progress</p>
+          <p className="preference-kicker">My achievements and progress</p>
         </div>
 
         {view.kind === 'overview' && (
           <>
-            <h2>Your progress report</h2>
+            <h2>My progress report</h2>
             <p className="achievements-copy">{report.rankCopy}</p>
             <div className="achievements-stats">
               <button type="button" className="achievements-stat" onClick={() => open({ kind: 'rank' })}>
                 <strong>{report.rankName}</strong>
-                <span>Rank • {report.questionCount} questions</span>
+                <span>My rank • {report.questionCount} questions</span>
               </button>
-              <div className="achievements-stat">
+              <button type="button" className="achievements-stat" onClick={() => open({ kind: 'stars' })}>
                 <strong>{report.stars}</strong>
-                <span>Stars</span>
-              </div>
-              <div className="achievements-stat">
+                <span>My stars</span>
+              </button>
+              <button type="button" className="achievements-stat" onClick={() => open({ kind: 'streak' })}>
                 <strong>{report.streak}</strong>
-                <span>Streak • best {report.bestStreak}</span>
-              </div>
-              <div className="achievements-stat">
+                <span>My streak • best {report.bestStreak}</span>
+              </button>
+              <button type="button" className="achievements-stat" onClick={() => open({ kind: 'fire' })}>
                 <strong>{report.fire}</strong>
-                <span>Fire</span>
-              </div>
-              <div className="achievements-stat">
+                <span>My fire</span>
+              </button>
+              <button type="button" className="achievements-stat" onClick={() => open({ kind: 'score' })}>
                 <strong>{report.overall}</strong>
                 <span>
-                  {report.correct} right of {report.answered}
+                  I got {report.correct} of {report.answered} right
                 </span>
-              </div>
+              </button>
             </div>
             <p className="achievements-copy">
               {report.nextRankName
-                ? `Next rank ${report.nextRankName} needs ${report.setsRequired} sets at average ${report.gradeNeeded}. Cleared ${report.setsCleared} of ${report.setsRequired}${report.averageGrade ? ` • current average ${report.averageGrade}` : ''}.`
-                : 'You reached my top rank. I still keep every class, lab, chapter, and boss open.'}
+                ? `Next I can reach ${report.nextRankName} after ${report.setsRequired} sets at average ${report.gradeNeeded}. I finished ${report.setsCleared} of ${report.setsRequired}${report.averageGrade ? ` • my average is ${report.averageGrade}` : ''}.`
+                : `I reached my top rank. ${OPEN_PLAY_COPY}`}
             </p>
-            <h3>Subjects</h3>
+            <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>
+            <h3>My subjects</h3>
             <div className="achievements-list">
               {report.subjects.map((subject) => (
                 <button key={subject.subject} type="button" className="achievements-row" onClick={() => open({ kind: 'subject', subject: subject.subject })}>
                   <strong>{subject.label}</strong>
                   <span>
-                    {subject.scoreLabel} • {subject.score.correct} right of {subject.score.attempted}
+                    {subject.scoreLabel} • I got {subject.score.correct} of {subject.score.attempted} right
                   </span>
                 </button>
               ))}
             </div>
-            <h3>Set history</h3>
+            <h3>My set history</h3>
             <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'history' })}>
-              Open finished sets
+              Open my finished sets
             </button>
             <QuestionList
-              title="Recent questions"
+              title="My recent questions"
               rows={allReportQuestions(progress).slice(0, 6)}
               onOpen={(row) => open({ kind: 'question', setId: row.setId, index: row.index })}
             />
@@ -119,19 +132,87 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
 
         {view.kind === 'rank' && (
           <>
-            <h2>{report.rankName}</h2>
+            <h2>My rank: {report.rankName}</h2>
             <p className="achievements-copy">{report.rankCopy}</p>
-            <h3>Sets cleared at this rank</h3>
+            <h3>Sets I finished at this rank</h3>
             {(progress.rankSetPercents ?? []).length === 0 ? (
-              <p className="achievements-copy">No scored sets at this rank yet.</p>
+              <p className="achievements-copy">I have not finished a scored set at this rank yet.</p>
             ) : (
               <ol className="achievements-plain">
                 {(progress.rankSetPercents ?? []).map((percent, index) => (
-                  <li key={`${percent}-${index}`}>Set {index + 1}: {Math.round(percent)}%</li>
+                  <li key={`${percent}-${index}`}>
+                    Set {index + 1}: I got {Math.round(percent)}% • grade {gradeFromPercent(percent)}
+                  </li>
                 ))}
               </ol>
             )}
-            <h3>Finished sets</h3>
+            <h3>My finished sets</h3>
+            <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
+          </>
+        )}
+
+        {view.kind === 'stars' && (
+          <>
+            <h2>My stars</h2>
+            <p className="achievements-copy">I have {report.stars} stars. I can open a question I already answered and see if I got it right. {REVIEW_SCORE_COPY}</p>
+            <QuestionList
+              title="Questions I got right"
+              rows={allReportQuestions(progress).filter((row) => row.item.isCorrect)}
+              onOpen={(row) => open({ kind: 'question', setId: row.setId, index: row.index })}
+            />
+          </>
+        )}
+
+        {view.kind === 'streak' && (
+          <>
+            <h2>My streak</h2>
+            <p className="achievements-copy">
+              My streak is {report.streak}. My best streak is {report.bestStreak}. I can open a recent question and check my answer. {REVIEW_SCORE_COPY}
+            </p>
+            <QuestionList
+              title="My recent questions"
+              rows={allReportQuestions(progress).slice(0, 12)}
+              onOpen={(row) => open({ kind: 'question', setId: row.setId, index: row.index })}
+            />
+          </>
+        )}
+
+        {view.kind === 'fire' && (
+          <>
+            <h2>My fire</h2>
+            <p className="achievements-copy">My fire is {report.fire}. I can open a concept and see the questions I saved for it. {OPEN_PLAY_COPY}</p>
+            <h3>My concepts</h3>
+            <div className="achievements-list">
+              {report.concepts.map((concept) => (
+                <button key={`${concept.chapterId}-${concept.id}`} type="button" className="achievements-row" onClick={() => open({ kind: 'concept', conceptId: concept.id })}>
+                  <strong>{concept.label}</strong>
+                  <span>
+                    {concept.subjectLabel} • {concept.chapterTitle} • {concept.mastery} • {concept.correct} scored
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {view.kind === 'score' && (
+          <>
+            <h2>My score</h2>
+            <p className="achievements-copy">
+              My total is {report.overall}. I got {report.correct} of {report.answered} right. {REVIEW_SCORE_COPY} {OPEN_PLAY_COPY}
+            </p>
+            <h3>My subjects</h3>
+            <div className="achievements-list">
+              {report.subjects.map((subject) => (
+                <button key={subject.subject} type="button" className="achievements-row" onClick={() => open({ kind: 'subject', subject: subject.subject })}>
+                  <strong>{subject.label}</strong>
+                  <span>
+                    {subject.scoreLabel} • I got {subject.score.correct} of {subject.score.attempted} right
+                  </span>
+                </button>
+              ))}
+            </div>
+            <h3>My set history</h3>
             <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
           </>
         )}
@@ -150,8 +231,8 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
 
         {view.kind === 'history' && (
           <>
-            <h2>Set history</h2>
-            <p className="achievements-copy">Open a finished set, and I&apos;ll show every question, your answer, and the correct answer. This review does not change your score.</p>
+            <h2>My set history</h2>
+            <p className="achievements-copy">I can open a finished set and see every question, my answer, and the right answer. {REVIEW_SCORE_COPY}</p>
             <SetList sets={report.sets} onOpen={(setId) => open({ kind: 'set', setId })} />
           </>
         )}
@@ -160,35 +241,52 @@ export function AchievementsScreen({ progress, startAt, onClose }: AchievementsS
           <>
             <h2>{set.title}</h2>
             <p className="achievements-copy">
-              {formatScore({ ...set.score, attempts: 1 })} • {set.items.filter((item) => item.isCorrect).length} right • {set.items.filter((item) => !item.isCorrect).length} wrong
+              {MODE_LABELS[set.mode]} • {formatSetDate(set.finishedAt)}
+              {typeof set.elapsedSeconds === 'number' ? ` • I took ${formatElapsed(set.elapsedSeconds)}` : ' • I played this untimed'}
             </p>
+            <p className="achievements-copy">
+              {formatSetScore(set.score)} • {set.items.filter((item) => item.isCorrect).length} right • {set.items.filter((item) => !item.isCorrect).length} wrong
+            </p>
+            <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>
             <QuestionList
               title="Questions in this set"
-              rows={set.items.map((item, index) => ({ setId: set.id, setTitle: set.title, finishedAt: set.finishedAt, mode: set.mode, item, index }))}
+              rows={questionsForSet(progress, set.id)}
               onOpen={(row) => open({ kind: 'question', setId: row.setId, index: row.index })}
             />
           </>
         )}
 
+        {view.kind === 'set' && !set && <p className="achievements-copy">I cannot find that saved set.</p>}
+
         {view.kind === 'question' && question && set && (
           <>
             <h2>Question {view.index + 1}</h2>
             <p className="achievements-copy">
-              {set.title} • {question.isCorrect ? 'Right' : 'Wrong'}
+              {set.title} • {question.isCorrect ? 'I got this right' : 'I got this wrong'}
             </p>
+            <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>
             <article className={`end-set-item ${question.isCorrect ? 'right' : 'wrong'}`}>
               <p className="end-set-prompt">{question.prompt}</p>
               <p>
-                <strong>Your answer:</strong> {question.kidAnswer}
+                <strong>My answer:</strong> {question.kidAnswer}
               </p>
               <p>
-                <strong>Correct answer:</strong> {question.correctAnswer}
+                <strong>The right answer:</strong> {question.correctAnswer}
               </p>
               {question.subject ? <p>Subject: {SUBJECT_META[question.subject].label}</p> : null}
               {question.chapterId ? <p>Chapter: {CHAPTER_MAP.find((chapter) => chapter.id === question.chapterId)?.title ?? question.chapterId}</p> : null}
+              {question.conceptIds?.length ? (
+                <p>Concept: {question.conceptIds.map((id) => CONCEPTS.find((concept) => concept.id === id)?.label ?? id).join(', ')}</p>
+              ) : null}
+              {question.practiceOnly ? <p className="end-set-note">This was practice. I already scored this question, so it did not change my score again.</p> : null}
             </article>
+            <button type="button" className="btn btn-sm" onClick={() => open({ kind: 'set', setId: set.id })}>
+              Open the whole set
+            </button>
           </>
         )}
+
+        {view.kind === 'question' && (!question || !set) && <p className="achievements-copy">I cannot find that saved question.</p>}
       </div>
     </div>
   );
@@ -211,20 +309,20 @@ function SubjectView({
     <>
       <h2>{SUBJECT_META[subject].label}</h2>
       <p className="achievements-copy">
-        {block?.scoreLabel ?? '0 pts'} • {block?.score.correct ?? 0} right of {block?.score.attempted ?? 0}
+        {block?.scoreLabel ?? '0 pts'} • I got {block?.score.correct ?? 0} of {block?.score.attempted ?? 0} right
       </p>
-      <h3>Chapters</h3>
+      <h3>My chapters</h3>
       <div className="achievements-list">
         {(block?.chapters ?? []).map((chapter) => (
           <button key={chapter.id} type="button" className="achievements-row" onClick={() => onChapter(chapter.id)}>
             <strong>{chapter.title}</strong>
             <span>
-              {formatScore(chapter.score)} • {chapter.score.correct} right of {chapter.score.attempted}
+              {formatScore(chapter.score)} • I got {chapter.score.correct} of {chapter.score.attempted} right
             </span>
           </button>
         ))}
       </div>
-      <QuestionList title="Questions in this subject" rows={questionsForSubject(progress, subject)} onOpen={onQuestion} />
+      <QuestionList title="Questions I saved in this subject" rows={questionsForSubject(progress, subject)} onOpen={onQuestion} />
     </>
   );
 }
@@ -240,25 +338,36 @@ function ChapterView({
   onConcept: (conceptId: string) => void;
   onQuestion: (row: ReportQuestion) => void;
 }) {
-  const chapter = CHAPTER_MAP.find((item) => item.id === chapterId);
-  const concepts = CONCEPTS.filter((concept) => concept.chapterIds?.includes(chapterId));
+  const report = buildProgressReport(progress);
+  const chapter = report.subjects.flatMap((subject) => subject.chapters).find((item) => item.id === chapterId);
+  const fallback = CHAPTER_MAP.find((item) => item.id === chapterId);
+  const concepts =
+    chapter?.concepts ??
+    CONCEPTS.filter((concept) => concept.chapterIds?.includes(chapterId)).map((concept) => {
+      const entry = progress.mastery?.[concept.id];
+      return { id: concept.id, label: concept.label, correct: entry?.correct ?? 0, mastery: 'Learning' };
+    });
   return (
     <>
-      <h2>{chapter?.title ?? 'Chapter'}</h2>
-      <p className="achievements-copy">{chapter?.summary}</p>
-      <h3>Concepts</h3>
+      <h2>{chapter?.title ?? fallback?.title ?? 'Chapter'}</h2>
+      <p className="achievements-copy">{chapter?.summary ?? fallback?.summary ?? ''}</p>
+      {chapter ? (
+        <p className="achievements-copy">
+          {formatScore(chapter.score)} • I got {chapter.score.correct} of {chapter.score.attempted} right
+        </p>
+      ) : null}
+      <h3>My concepts</h3>
       <div className="achievements-list">
-        {concepts.map((concept) => {
-          const entry = progress.mastery?.[concept.id];
-          return (
-            <button key={concept.id} type="button" className="achievements-row" onClick={() => onConcept(concept.id)}>
-              <strong>{concept.label}</strong>
-              <span>{entry ? `${entry.correct} scored` : 'Play to earn progress'}</span>
-            </button>
-          );
-        })}
+        {concepts.map((concept) => (
+          <button key={concept.id} type="button" className="achievements-row" onClick={() => onConcept(concept.id)}>
+            <strong>{concept.label}</strong>
+            <span>
+              {concept.mastery} • {concept.correct} scored
+            </span>
+          </button>
+        ))}
       </div>
-      <QuestionList title="Questions in this chapter" rows={questionsForChapter(progress, chapterId)} onOpen={onQuestion} />
+      <QuestionList title="Questions I saved in this chapter" rows={questionsForChapter(progress, chapterId)} onOpen={onQuestion} />
     </>
   );
 }
@@ -277,8 +386,8 @@ function ConceptView({
   return (
     <>
       <h2>{concept?.label ?? 'Concept'}</h2>
-      <p className="achievements-copy">{entry ? `${entry.correct} scored answers` : 'No scored answers for this concept yet.'}</p>
-      <QuestionList title="Questions for this concept" rows={questionsForConcept(progress, conceptId)} onOpen={onQuestion} />
+      <p className="achievements-copy">{entry ? `I scored ${entry.correct} answers for this concept.` : 'I have no scored answers for this concept yet.'}</p>
+      <QuestionList title="Questions I saved for this concept" rows={questionsForConcept(progress, conceptId)} onOpen={onQuestion} />
     </>
   );
 }
@@ -290,7 +399,7 @@ function SetList({
   sets: Array<{ id: string; title: string; mode: string; date: string; score: string; grade: string | null; right: number; wrong: number }>;
   onOpen: (setId: string) => void;
 }) {
-  if (sets.length === 0) return <p className="achievements-copy">No finished sets yet. Complete a lab or question set to save the first one.</p>;
+  if (sets.length === 0) return <p className="achievements-copy">I have no finished sets yet. I can finish a lab or question set to save the first one.</p>;
   return (
     <div className="achievements-list">
       {sets.map((set) => (
@@ -298,7 +407,7 @@ function SetList({
           <strong>{set.title}</strong>
           <span>
             {set.mode} • {set.date} • {set.score}
-            {set.grade ? ` • ${set.grade}` : ''} • {set.right} right • {set.wrong} wrong
+            {set.grade ? ` • my grade ${set.grade}` : ''} • {set.right} right • {set.wrong} wrong
           </span>
         </button>
       ))}
@@ -315,21 +424,20 @@ function QuestionList({
   rows: ReportQuestion[];
   onOpen: (row: ReportQuestion) => void;
 }) {
-  const list = rows;
   return (
     <>
       <h3>{title}</h3>
-      {list.length === 0 ? (
-        <p className="achievements-copy">No saved questions here yet.</p>
+      {rows.length === 0 ? (
+        <p className="achievements-copy">I have no saved questions here yet.</p>
       ) : (
         <div className="achievements-list">
-          {list.map((row) => (
+          {rows.map((row) => (
             <button key={`${row.setId}-${row.index}`} type="button" className={`achievements-row ${row.item.isCorrect ? 'right' : 'wrong'}`} onClick={() => onOpen(row)}>
               <strong>
-                {row.item.isCorrect ? 'Right' : 'Wrong'} • {row.item.prompt}
+                {row.item.isCorrect ? 'I got this right' : 'I got this wrong'} • {row.item.prompt}
               </strong>
               <span>
-                Your answer: {row.item.kidAnswer} • Correct: {row.item.correctAnswer}
+                My answer: {row.item.kidAnswer} • The right answer: {row.item.correctAnswer}
               </span>
             </button>
           ))}

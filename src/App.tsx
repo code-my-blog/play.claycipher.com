@@ -67,6 +67,16 @@ export function App() {
     return () => window.removeEventListener('resize', update);
   }, []);
 
+  const panelVisible = panelOpen && !progress.focusMode;
+
+  useEffect(() => {
+    if (!panelVisible) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPanelOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panelVisible]);
 
   useEffect(() => {
     let active = true;
@@ -232,10 +242,13 @@ export function App() {
   }
 
   const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
+  const playStarted = progress.landingSeen && progress.preferencesSet && progress.modeChosen;
 
   const revisionProps = {
     grade: progress.grade,
     board: progress.board,
+    curriculumMode: progress.curriculumMode,
+    curriculumTracks: progress.curriculumTracks,
     onAnswer: handleAnswer,
     onAttemptComplete: handleAttempt,
     scoredQuestionKeys: progress.scoredQuestionKeys,
@@ -273,17 +286,22 @@ export function App() {
         onOpenAchievements={() => setAchievementsOpen(true)}
       />
 
-      {!progress.focusMode && compactLayout && (
+      {!progress.focusMode && (
         <button
+          id="game-panel-line"
           type="button"
           className="game-panel-line"
-          onClick={() => setPanelOpen(true)}
+          aria-expanded={panelVisible}
+          aria-controls="game-panel-popup"
+          onClick={() => setPanelOpen((open) => !open)}
         >
-          {rankHudLabel(progress)} • {formatScore(progress.overallScore)} • streak {progress.streak}
+          {panelVisible
+            ? 'Hide my play'
+            : `My play • ${rankHudLabel(progress)} • ${formatScore(progress.overallScore)} • streak ${progress.streak}`}
         </button>
       )}
 
-      <div className={`play-layout ${progress.focusMode || compactLayout ? 'play-layout-single' : ''}`}>
+      <div className="play-layout play-layout-single">
       <main className="container">
         <PlayMenu
           mode={progress.mode}
@@ -309,6 +327,8 @@ export function App() {
           <OrbitSprintMode
             grade={progress.grade}
             board={progress.board}
+            curriculumMode={progress.curriculumMode}
+            curriculumTracks={progress.curriculumTracks}
             completedChapters={progress.completedChapters}
             onAnswer={handleAnswer}
             onChapterComplete={handleChapterComplete}
@@ -334,6 +354,8 @@ export function App() {
           <StarBridgeMode
             grade={progress.grade}
             board={progress.board}
+            curriculumMode={progress.curriculumMode}
+            curriculumTracks={progress.curriculumTracks}
             defeatedBosses={progress.defeatedBosses}
             onAnswer={handleAnswer}
             onBossDefeated={handleBossDefeated}
@@ -362,23 +384,21 @@ export function App() {
           <RevisionMode path="exam" {...revisionProps} modeScore={progress.modeScores['mode:exam']} />
         )}
       </main>
-      {!progress.focusMode && !compactLayout && (
-        <GamePanel progress={progress} onOpenSet={(setId) => setHistorySetId(setId)} />
-      )}
       </div>
 
-      {!progress.focusMode && compactLayout && panelOpen && (
+      {panelVisible && (
         <div
+          id="game-panel-popup"
           className="game-panel-popup"
           role="dialog"
           aria-modal="true"
-          aria-label="Game panel"
+          aria-label="My game panel"
           onClick={() => setPanelOpen(false)}
         >
           <div className="game-panel-popup-card" onClick={(event) => event.stopPropagation()}>
             <GamePanel progress={progress} onOpenSet={(setId) => { setPanelOpen(false); setHistorySetId(setId); }} />
             <button type="button" className="btn btn-primary" onClick={() => setPanelOpen(false)}>
-              Continue playing
+              Back to my question
             </button>
           </div>
         </div>
@@ -418,6 +438,10 @@ export function App() {
             />
           </div>
         </div>
+      )}
+
+      {playStarted && (
+        <p className="app-copyright">© 2026 Clay Cipher. AstroBubby.</p>
       )}
     </div>
   );

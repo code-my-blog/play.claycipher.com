@@ -577,3 +577,5 @@ export function buildTrackedQuestionDeck(
 ) {
   return pickQuestionDeck(grade, board, options);
 }
+
+export type { QuestionPickOptions };

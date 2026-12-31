@@ -26,7 +26,7 @@ function HintNudgeInner({ active, usualMs = 8000, onAccept }: Omit<HintNudgeProp
 
   return (
     <div className="feedback-banner hint-nudge" role="status">
-      <strong>Need a hint?</strong> You have been on this question a little longer than usual.
+      <strong>Want a hint?</strong> You&apos;ve been on this one a little longer than usual. I can help.
       <div className="hint-nudge-actions">
         <button
           type="button"
@@ -39,7 +39,7 @@ function HintNudgeInner({ active, usualMs = 8000, onAccept }: Omit<HintNudgeProp
           <Lightbulb size={14} /> Yes, show a hint
         </button>
         <button type="button" className="btn btn-sm" onClick={() => setDismissed(true)}>
-          No, I’ll keep trying
+          No, I&apos;ll keep trying
         </button>
       </div>
     </div>

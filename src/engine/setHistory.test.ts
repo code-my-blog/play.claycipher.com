@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultProgress, mergeProgress, recordAnswer } from './storage';
-import { appendCompletedSet, buildCompletedSet, mergeCompletedSets, reviewFromQuestion } from './setHistory';
+import {
+  appendCompletedSet,
+  buildCompletedSet,
+  mergeCompletedSets,
+  normalizeCompletedSets,
+  reviewFromQuestion,
+} from './setHistory';
 import { restoreMilestone, appendMilestone } from './milestones';
 import type { QuizQuestion } from '../types/game';
 
 const question: QuizQuestion = {
   id: 'q-history',
   subject: 'physics',
+  chapterId: 'ch-e-force',
   prompt: 'The SI unit of force is:',
   options: ['newton (N)', 'joule (J)', 'pascal (Pa)', 'watt (W)'],
   correctIndex: 0,
@@ -26,6 +33,9 @@ describe('finished set archive', () => {
     expect(wrong.isCorrect).toBe(false);
     expect(wrong.kidAnswer).toBe('joule (J)');
     expect(wrong.correctAnswer).toBe('newton (N)');
+    expect(right.subject).toBe('physics');
+    expect(right.chapterId).toBe('ch-e-force');
+    expect(right.conceptIds).toContain('kinetic-energy');
   });
 
   it('keeps a finished set on the device save and merges cloud history without dropping either set', () => {
@@ -65,7 +75,29 @@ describe('finished set archive', () => {
     state = appendCompletedSet(state, archived);
     const reopened = state.completedSets.find((set) => set.id === 'set-review');
     expect(reopened?.items[0].kidAnswer).toBe('newton (N)');
+    expect(reopened?.items[0].correctAnswer).toBe('newton (N)');
+    expect(reopened?.items[0].isCorrect).toBe(true);
     expect(state.overallScore.points).toBe(before);
+  });
+
+  it('keeps drill-down fields on saved review items after normalize', () => {
+    const archived = buildCompletedSet({
+      id: 'set-fields',
+      mode: 'sprint',
+      title: 'Orbit Sprint • Force, Motion & Light',
+      items: [reviewFromQuestion(question, 1, true)],
+      finishedAt: 30,
+    });
+    const [normalized] = normalizeCompletedSets([archived]);
+    expect(normalized.items[0]).toMatchObject({
+      kidAnswer: 'joule (J)',
+      correctAnswer: 'newton (N)',
+      isCorrect: false,
+      practiceOnly: true,
+      subject: 'physics',
+      chapterId: 'ch-e-force',
+    });
+    expect(normalized.items[0].conceptIds).toContain('kinetic-energy');
   });
 
   it('keeps the finished-set archive when a milestone is restored', () => {

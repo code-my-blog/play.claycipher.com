@@ -1,14 +1,20 @@
-import type { BoardTrack, DifficultyId, Grade, QuizQuestion, SubjectId } from '../types/game';
+import type { BoardTrack, CurriculumMode, CurriculumTrackId, DifficultyId, Grade, QuizQuestion, SubjectId } from '../types/game';
 import { targetDifficultyForQuestion, type AdaptiveMap } from './adaptive';
+import {
+  questionMatchesTracks,
+  resolveCurriculumSelection,
+  selectionFromBoard,
+} from './curriculumSelection';
 import { generateProceduralQuestion } from './generators';
 import { CONCEPTS, conceptsForQuestion } from './mastery';
+import { currentKidQuestionState } from './readyPool';
+import { getSharedQuestion } from './sharedQuestionPool';
 
 let curatedQuestions: QuizQuestion[] = [];
 
 export function registerCuratedQuestions(questions: QuizQuestion[]): void {
   curatedQuestions = questions;
 }
-
 
 export interface QuestionPickOptions {
   subject?: SubjectId;
@@ -22,6 +28,8 @@ export interface QuestionPickOptions {
   conceptId?: string;
   /** Retakes must draw unseen items first and must not refill with already scored questions. */
   hardUnseen?: boolean;
+  curriculumMode?: CurriculumMode;
+  curriculumTracks?: CurriculumTrackId[];
 }
 
 export function questionMatchesConcept(question: QuizQuestion, conceptId: string): boolean {
@@ -57,15 +65,33 @@ function shuffleOptions(question: QuizQuestion): QuizQuestion {
   };
 }
 
+export function resolvePickTracks(
+  board: BoardTrack,
+  options: Pick<QuestionPickOptions, 'curriculumMode' | 'curriculumTracks'> = {}
+): CurriculumTrackId[] {
+  if (options.curriculumMode || options.curriculumTracks?.length) {
+    return resolveCurriculumSelection({
+      board,
+      curriculumMode: options.curriculumMode,
+      curriculumTracks: options.curriculumTracks,
+    }).tracks;
+  }
+  const kid = currentKidQuestionState();
+  if (kid.curriculumBound && (board === kid.board || board === 'combined')) {
+    return kid.curriculumTracks;
+  }
+  return selectionFromBoard(board).tracks;
+}
+
 function matchesFilters(
   question: QuizQuestion,
   grade: Grade,
-  board: BoardTrack,
+  tracks: CurriculumTrackId[],
   subject?: SubjectId,
   chapterId?: string
 ): boolean {
   const inGrade = grade >= question.grades[0] && grade <= question.grades[1];
-  const inBoard = board === 'combined' || question.boards.includes(board);
+  const inBoard = questionMatchesTracks(question, tracks);
   const inSub = !subject || question.subject === subject;
   const inChap = !chapterId || question.chapterId === chapterId;
   return inGrade && inBoard && inSub && inChap;
@@ -102,6 +128,7 @@ export function pickQuestionDeck(
   const count = options.count ?? 6;
   const seen = new Set(options.seenKeys ?? []);
   const lastKey = options.lastKey ?? null;
+  const tracks = resolvePickTracks(board, options);
   const concept = options.conceptId ? CONCEPTS.find((item) => item.id === options.conceptId) : undefined;
   const matchesConcept = (question: QuizQuestion) =>
     !options.conceptId || questionMatchesConcept(question, options.conceptId);
@@ -109,7 +136,7 @@ export function pickQuestionDeck(
     !options.focusSubjects?.length || Boolean(options.subject) || options.focusSubjects.includes(question.subject);
   const curated = curatedQuestions.filter(
     (question) =>
-      matchesFilters(question, grade, board, options.subject ?? concept?.subject, options.chapterId) &&
+      matchesFilters(question, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
       matchesConcept(question) &&
       matchesSubjects(question)
   );
@@ -119,7 +146,13 @@ export function pickQuestionDeck(
       : curatedQuestions.filter((question) => {
           const nearGrade = Math.abs(grade - question.grades[0]) <= 3 || Math.abs(grade - question.grades[1]) <= 3;
           const inSub = !(options.subject ?? concept?.subject) || question.subject === (options.subject ?? concept?.subject);
-          return nearGrade && inSub && matchesConcept(question) && matchesSubjects(question);
+          return (
+            nearGrade &&
+            inSub &&
+            questionMatchesTracks(question, tracks) &&
+            matchesConcept(question) &&
+            matchesSubjects(question)
+          );
         });
 
   const hardUnseen = options.hardUnseen !== false;
@@ -136,6 +169,7 @@ export function pickQuestionDeck(
 
   const tryPush = (question: QuizQuestion | null, allowSeen = false) => {
     if (!question || deck.length >= count) return;
+    if (!questionMatchesTracks(question, tracks)) return;
     const tagged = options.chapterId && !question.chapterId ? { ...question, chapterId: options.chapterId } : question;
     const key = questionKey(tagged);
     if (used.has(key)) return;
@@ -145,18 +179,93 @@ export function pickQuestionDeck(
     used.add(key);
   };
 
+  const kid = currentKidQuestionState();
+  const subjects = proceduralSubjects(grade, options.subject ?? concept?.subject, options.focusSubjects);
+  const preferredFor = (subject: SubjectId) =>
+    (options.chapterId ? options.adaptiveLevels?.[`chapter:${options.chapterId}`] : undefined) ??
+    options.adaptiveLevels?.[`subject:${subject}`] ??
+    options.difficulty;
+
+  const takeForTrack = (track: CurriculumTrackId, subject: SubjectId, offset: number) => {
+    const readyId = kid.readyQuestionIds.find((id) => {
+      const ready = getSharedQuestion(id);
+      return Boolean(
+        ready &&
+          ready.boards.includes(track) &&
+          matchesFilters(ready, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
+          matchesConcept(ready) &&
+          matchesSubjects(ready) &&
+          !used.has(questionKey(ready))
+      );
+    });
+    if (readyId) {
+      tryPush(getSharedQuestion(readyId));
+      return;
+    }
+
+    const curatedForTrack = ranked.find(
+      (question) => question.boards.includes(track) && !used.has(questionKey(question))
+    );
+    if (curatedForTrack) {
+      tryPush(curatedForTrack);
+      return;
+    }
+
+    tryPush(
+      generateProceduralQuestion(
+        grade,
+        subject,
+        offset + 11,
+        preferredFor(subject) as DifficultyId | undefined,
+        options.conceptId ?? concept?.id,
+        options.chapterId,
+        [...seen, ...used],
+        kid.questionSeed || undefined,
+        track
+      )
+    );
+  };
+
+  // Give every selected track a turn before leftover curated items fill the rest of the deck.
+  for (let index = 0; index < tracks.length && deck.length < count; index += 1) {
+    takeForTrack(tracks[index], subjects[index % subjects.length], index);
+  }
+
+  let guard = 0;
+  while (deck.length < count && guard < Math.max(count * tracks.length * 2, 12)) {
+    const track = tracks[guard % tracks.length] ?? 'cbse';
+    const subject = subjects[guard % subjects.length];
+    takeForTrack(track, subject, guard + tracks.length);
+    guard += 1;
+  }
+
+  for (const id of kid.readyQuestionIds) {
+    const ready = getSharedQuestion(id);
+    if (!ready) continue;
+    if (!matchesFilters(ready, grade, tracks, options.subject ?? concept?.subject, options.chapterId)) continue;
+    if (!matchesConcept(ready) || !matchesSubjects(ready)) continue;
+    tryPush(ready);
+  }
+
   for (const question of ranked) tryPush(question);
 
-  const subjects = proceduralSubjects(grade, options.subject ?? concept?.subject, options.focusSubjects);
-  let guard = 0;
+  guard = 0;
   while (deck.length < count && guard < 80) {
     const subject = subjects[guard % subjects.length];
-    const preferred = (options.chapterId
-      ? options.adaptiveLevels?.[`chapter:${options.chapterId}`]
-      : undefined) ??
-      options.adaptiveLevels?.[`subject:${subject}`] ??
-      options.difficulty;
-    tryPush(generateProceduralQuestion(grade, subject, guard + 11, preferred as DifficultyId | undefined));
+    const track = tracks[guard % tracks.length] ?? 'cbse';
+    tryPush(
+      generateProceduralQuestion(
+        grade,
+        subject,
+        guard + 11,
+        preferredFor(subject) as DifficultyId | undefined,
+        options.conceptId ?? concept?.id,
+        options.chapterId,
+        [...seen, ...used],
+        kid.questionSeed || undefined,
+        track
+      )
+    );
     guard += 1;
   }
 

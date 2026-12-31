@@ -29,7 +29,7 @@ export const GRADE_MINIMUM: Record<SetGrade, number> = {
   C: 0,
 };
 
-export const GRADE_BAND_COPY = 'A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%.';
+export const GRADE_BAND_COPY = 'I count A+ as 90% to 94%, A++ as 95% to 97%, and A+++ as 98% to 100%.';
 
 export const PLAY_RANKS: PlayRank[] = [
   { id: 'spark', name: 'Spark', questionCount: 5, advance: { setsRequired: 2, gradeNeeded: 'A+' } },
@@ -155,16 +155,16 @@ export function rankProgress(progress: Pick<PlayerProgress, 'rankId' | 'rankSetP
 export function rankHudLabel(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
-    return `${ranks.current.name} • ${ranks.questionCount} questions • top rank`;
+    return `${ranks.current.name} • ${ranks.questionCount} questions • I'm at the top with you`;
   }
-  return `${ranks.current.name} • ${ranks.questionCount} questions • next ${ranks.next.name} needs ${ranks.gradeNeeded}`;
+  return `${ranks.current.name} • ${ranks.questionCount} questions • I'll raise you to ${ranks.next.name} at ${ranks.gradeNeeded}`;
 }
 
 export function rankGrowthCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
-    return `You're ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. This is my top rank. I still keep every class, lab, chapter, and boss open for you.`;
+    return `You're with me at ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. This is my top rank. Every class, lab, chapter, and boss still stays open for you.`;
   }
-  const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : ' You have not cleared a set at this rank yet.';
-  return `You're ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. Next I'll open ${ranks.next.name}, with ${ranks.next.questionCount} questions. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. ${GRADE_BAND_COPY} You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} I keep every class, lab, chapter, and boss open. Your scores keep adding up.`;
+  const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : " You haven't cleared a set with me at this rank yet.";
+  return `You're with me at ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. Next I'll move you to ${ranks.next.name}, with ${ranks.next.questionCount} questions. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. ${GRADE_BAND_COPY} You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Every class, lab, chapter, and boss stays open. Your scores keep adding up.`;
 }

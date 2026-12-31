@@ -8,6 +8,7 @@ import type {
   RupeeLabPuzzle,
   SentenceLabPuzzle,
   SetReviewItem,
+  SubjectId,
 } from '../types/game';
 import { conceptsForQuestion } from './mastery';
 import { questionKey } from './questionPicker';
@@ -35,7 +36,7 @@ export function reviewFromQuestion(
   return {
     id: `${questionKey(question)}-${selectedIndex}`,
     prompt: question.prompt,
-    kidAnswer: question.options[selectedIndex] ?? 'No answer',
+    kidAnswer: question.options[selectedIndex] ?? 'I left this blank',
     correctAnswer: question.options[question.correctIndex] ?? '',
     isCorrect: selectedIndex === question.correctIndex,
     practiceOnly,
@@ -89,6 +90,7 @@ export function reviewFromLabCheck(
   isCorrect: boolean,
   practiceOnly = false
 ): SetReviewItem {
+  const subject = labSubject(puzzle);
   return {
     id: `${puzzle.id}-${kidAnswer}-${isCorrect ? 'ok' : 'miss'}`,
     prompt: puzzle.title,
@@ -96,11 +98,16 @@ export function reviewFromLabCheck(
     correctAnswer,
     isCorrect,
     practiceOnly,
-    subject: labSubject(puzzle),
+    subject,
+    conceptIds: conceptsForQuestion({
+      subject,
+      prompt: `${puzzle.title} ${'subtitle' in puzzle ? puzzle.subtitle : ''} ${'scenario' in puzzle ? puzzle.scenario : ''} ${'instruction' in puzzle ? puzzle.instruction : ''}`,
+      explanation: 'explanation' in puzzle ? puzzle.explanation : '',
+    }).map((concept) => concept.id),
   };
 }
 
-function labSubject(puzzle: LabPuzzle): SetReviewItem['subject'] {
+function labSubject(puzzle: LabPuzzle): SubjectId {
   if (puzzle.kind === 'chem-balance') return 'chemistry';
   if (puzzle.kind === 'physics-force') return 'physics';
   if (puzzle.kind === 'rupee-shop') return 'math';
@@ -135,7 +142,7 @@ export function buildCompletedSet(options: {
   elapsedSeconds?: number;
 }): CompletedSet {
   const finishedAt = options.finishedAt ?? Date.now();
-  const items = options.items.slice(0, MAX_SET_ITEMS);
+  const items = options.items.slice(0, MAX_SET_ITEMS).map(normalizeReviewItem);
   return {
     id: options.id ?? newSetId(options.mode, finishedAt),
     finishedAt,
@@ -145,6 +152,10 @@ export function buildCompletedSet(options: {
     items,
     ...(typeof options.elapsedSeconds === 'number' ? { elapsedSeconds: Math.max(0, Math.floor(options.elapsedSeconds)) } : {}),
   };
+}
+
+function isSubjectId(value: unknown): value is SubjectId {
+  return value === 'math' || value === 'science' || value === 'physics' || value === 'chemistry' || value === 'biology' || value === 'english';
 }
 
 function isReviewItem(value: unknown): value is SetReviewItem {
@@ -159,6 +170,21 @@ function isReviewItem(value: unknown): value is SetReviewItem {
   );
 }
 
+function normalizeReviewItem(item: SetReviewItem): SetReviewItem {
+  const conceptIds = Array.isArray(item.conceptIds) ? item.conceptIds.filter((id) => typeof id === 'string' && id.length > 0) : [];
+  return {
+    id: item.id,
+    prompt: item.prompt,
+    kidAnswer: item.kidAnswer,
+    correctAnswer: item.correctAnswer,
+    isCorrect: item.isCorrect,
+    ...(item.practiceOnly ? { practiceOnly: true } : {}),
+    ...(isSubjectId(item.subject) ? { subject: item.subject } : {}),
+    ...(typeof item.chapterId === 'string' && item.chapterId ? { chapterId: item.chapterId } : {}),
+    ...(conceptIds.length > 0 ? { conceptIds } : {}),
+  };
+}
+
 function isGameMode(value: unknown): value is GameModeId {
   return value === 'lab' || value === 'sprint' || value === 'bridge' || value === 'revise' || value === 'exam';
 }
@@ -170,7 +196,7 @@ export function normalizeCompletedSets(value: unknown): CompletedSet[] {
     if (!raw || typeof raw !== 'object') continue;
     const set = raw as Partial<CompletedSet>;
     if (!set.id || typeof set.finishedAt !== 'number' || !isGameMode(set.mode) || !set.title) continue;
-    const items = Array.isArray(set.items) ? set.items.filter(isReviewItem).slice(0, MAX_SET_ITEMS) : [];
+    const items = Array.isArray(set.items) ? set.items.filter(isReviewItem).slice(0, MAX_SET_ITEMS).map(normalizeReviewItem) : [];
     const score = set.score && typeof set.score === 'object' ? set.score : summarizeSet(items);
     next.push({
       id: String(set.id),
@@ -204,14 +230,16 @@ export function appendCompletedSet<T extends { completedSets?: CompletedSet[] }>
 ): T {
   const current = normalizeCompletedSets(progress.completedSets);
   if (current.some((item) => item.id === set.id)) return progress;
+  const archived = normalizeCompletedSets([set])[0];
+  if (!archived) return progress;
   return {
     ...progress,
-    completedSets: [set, ...current].slice(0, MAX_COMPLETED_SETS),
+    completedSets: [archived, ...current].slice(0, MAX_COMPLETED_SETS),
   };
 }
 
 export function formatSetScore(score: CompletedSet['score']): string {
-  return `${score.correct} of ${score.attempted} correct • ${score.points} pts`;
+  return `I got ${score.correct} of ${score.attempted} right • ${score.points} pts`;
 }
 
 export function formatSetDate(finishedAt: number): string {

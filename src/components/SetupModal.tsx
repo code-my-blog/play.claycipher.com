@@ -7,14 +7,26 @@ import {
   registerCloudAccount,
   type CloudUser,
 } from '../engine/cloudSync';
-import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
+import {
+  ALL_CURRICULUM_TRACKS,
+  CURRICULUM_TRACK_IDS,
+  INDIAN_CURRICULUM_TRACKS,
+  MIX_LABELS,
+  SUBJECT_META,
+  TRACK_LABELS,
+  curriculumSelectionPatch,
+  isAllIndiaMix,
+  isMixAllTracks,
+  tracksFromProgress,
+  type CurriculumTrackId,
+} from '../engine/curriculum';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
 import { PLAY_RANKS, rankGrowthCopy, rankProgress } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
-import type { BoardTrack, DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import type { DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
 
 const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
@@ -41,7 +53,11 @@ interface SetupModalProps {
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const BOARDS: BoardTrack[] = ['combined', 'cbse', 'icse', 'telangana'];
+// PlayerProgress.curriculumTracks is not on this worktree's types yet.
+// Needed after type integration:
+//   PlayerProgress.curriculumTracks?: Array<'cbse'|'icse'|'telangana'|'japan'|'china'|'singapore'>
+// BoardTrack can stay legacy ('combined'|'cbse'|'icse'|'telangana') because old saves keep progress.board.
+// japan/china/singapore live on curriculumTracks until BoardTrack grows.
 const DIFFICULTIES: { id: DifficultyId; label: string }[] = [
   { id: 1, label: 'Easy' },
   { id: 2, label: 'Medium' },
@@ -80,6 +96,17 @@ export function SetupModal({
   const [pendingMilestoneId, setPendingMilestoneId] = useState<string | null>(null);
 
   const { level, currentXp, nextLevelXp } = getLevelFromXp(progress.xp);
+  const selectedTracks = tracksFromProgress(progress);
+
+  function saveCurriculumTracks(tracks: CurriculumTrackId[]) {
+    onUpdate(curriculumSelectionPatch(tracks));
+  }
+
+  function toggleCurriculumTrack(track: CurriculumTrackId) {
+    const active = selectedTracks.includes(track);
+    const next = active ? selectedTracks.filter((item) => item !== track) : [...selectedTracks, track];
+    saveCurriculumTracks(next.length > 0 ? next : selectedTracks);
+  }
 
   const encodedSaveCode = btoa(
     unescape(
@@ -88,6 +115,7 @@ export function SetupModal({
           playerName: progress.playerName,
           grade: progress.grade,
           board: progress.board,
+          curriculumTracks: tracksFromProgress(progress),
           theme: progress.theme,
           mode: progress.mode,
           xp: progress.xp,
@@ -119,21 +147,21 @@ export function SetupModal({
       );
       setAuthBusy(false);
       if (!res.ok || !res.user) {
-        setAuthMsg({ kind: 'err', text: res.error || 'Could not create account.' });
+        setAuthMsg({ kind: 'err', text: res.error || "I couldn't make that account. Try again?" });
         return;
       }
       onCloudAuthChange(res.user, null);
-      setAuthMsg({ kind: 'ok', text: `Account @${res.user.username} created! Progress will sync automatically.` });
+      setAuthMsg({ kind: 'ok', text: `I saved your account @${res.user.username}. I'll sync your progress for you.` });
       setPassword('');
     } else {
       const res = await loginCloudAccount(username, password);
       setAuthBusy(false);
       if (!res.ok || !res.user) {
-        setAuthMsg({ kind: 'err', text: res.error || 'Invalid credentials.' });
+        setAuthMsg({ kind: 'err', text: res.error || "I couldn't match that username and password. Try again?" });
         return;
       }
       onCloudAuthChange(res.user, res.progress);
-      setAuthMsg({ kind: 'ok', text: `Welcome back, @${res.user.username}! Saved progress loaded.` });
+      setAuthMsg({ kind: 'ok', text: `Welcome back, @${res.user.username}. I loaded your saved progress.` });
       setPassword('');
     }
   }
@@ -143,7 +171,7 @@ export function SetupModal({
     onCloudAuthChange(null, null);
     setConfirmDelete(false);
     setDeletePassword('');
-    setAuthMsg({ kind: 'ok', text: 'Signed out. You can still play freely as a guest!' });
+    setAuthMsg({ kind: 'ok', text: "You're signed out. You can still play with me as a guest." });
   }
 
   async function handleDeleteAccount(e: React.FormEvent) {
@@ -153,7 +181,7 @@ export function SetupModal({
     const res = await deleteCloudAccount(deletePassword);
     setAuthBusy(false);
     if (!res.ok) {
-      setAuthMsg({ kind: 'err', text: res.error || 'Could not delete account.' });
+      setAuthMsg({ kind: 'err', text: res.error || "I couldn't delete that account. Try again?" });
       return;
     }
     onCloudAuthChange(null, null);
@@ -161,7 +189,7 @@ export function SetupModal({
     setDeletePassword('');
     setAuthMsg({
       kind: 'ok',
-      text: 'Account deleted. Your progress on this device is still here, and you can keep playing as a guest.',
+      text: 'I deleted that account. Your progress on this device is still here, and you can keep playing with me as a guest.',
     });
   }
 
@@ -182,10 +210,10 @@ export function SetupModal({
         throw new Error('Invalid code');
       }
       onImportState({ ...progress, ...decoded, onboarded: true });
-      setRestoreMsg('Progress restored successfully!');
+      setRestoreMsg('I restored that progress for you.');
       setRestoreCode('');
     } catch {
-      setRestoreMsg('Could not read that Save Code. Please check and try again.');
+      setRestoreMsg("I couldn't read that Save Code. Check it and try again.");
     }
   }
 
@@ -222,7 +250,7 @@ export function SetupModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
-                Pick Any Class (Open Play — Switch Anytime)
+                Pick any class. I keep them all open, and you can switch anytime.
               </div>
               <div className="grade-grid">
                 {GRADES.map((g) => (
@@ -239,7 +267,7 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Subjects to focus on</div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Subjects I should start with</div>
               <div className="preference-chip-row">
                 {getSubjectsForGrade(progress.grade).map((subject) => {
                   const active = progress.focusSubjects.includes(subject);
@@ -269,7 +297,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Starting difficulty</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Questions adapt after each answer. Changing this resets the starting point.
+                After each answer, I make the next question harder or easier. If you change this, I start over from this point.
               </div>
               <div className="difficulty-grid">
                 {DIFFICULTIES.map((item) => (
@@ -288,7 +316,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Focus mode</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Hide the game panel, and I&apos;ll give the quiz the whole screen. Turn it back on here to see your score, bosses, and last finished set.
+                Hide the game panel, and I&apos;ll give the quiz the whole screen. Turn it back on here when you want to see your score, bosses, and last finished set.
               </div>
               <div className="preference-chip-row">
                 <button
@@ -311,7 +339,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Timed or untimed sets</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Timed sets show a timer. Untimed sets have no timer and no time penalty.
+                If you pick timed, I&apos;ll show a timer. Untimed means no timer and no time penalty.
               </div>
               <div className="preference-chip-row">
                 <button
@@ -334,43 +362,59 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Negative marking</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Off by default. When on, a wrong scored answer subtracts 1 point. Content stays open either way.
+                I leave this off unless you turn it on. When it&apos;s on, a wrong scored answer takes 1 point away. Classes, labs, chapters, and bosses stay open either way.
               </div>
-              <div className="preference-chip-row">
-                <button
-                  type="button"
-                  className={`subject-chip ${!progress.negativeMarking ? 'active' : ''}`}
-                  onClick={() => onUpdate({ negativeMarking: false, preferencesSet: true, preferencesCleared: false })}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(progress.negativeMarking)}
+                aria-label="Negative marking"
+                onClick={() =>
+                  onUpdate({
+                    negativeMarking: !progress.negativeMarking,
+                    preferencesSet: true,
+                    preferencesCleared: false,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 12px',
+                  borderRadius: 999,
+                  border: '2px solid var(--border-ink)',
+                  background: progress.negativeMarking ? 'var(--btn-accent-bg)' : 'var(--bg-subtle)',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 42,
+                    height: 24,
+                    borderRadius: 999,
+                    border: '2px solid var(--border-ink)',
+                    background: progress.negativeMarking ? '#16a34a' : '#cbd5e1',
+                    position: 'relative',
+                    display: 'inline-block',
+                  }}
                 >
-                  Off
-                </button>
-                <button
-                  type="button"
-                  className={`subject-chip ${progress.negativeMarking ? 'active' : ''}`}
-                  onClick={() => onUpdate({ negativeMarking: true, preferencesSet: true, preferencesCleared: false })}
-                >
-                  On, minus 1
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
-                Curriculum Track (Under the Hood)
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {BOARDS.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    className={`lab-pick-card ${progress.board === b ? 'active' : ''}`}
-                    onClick={() => onUpdate({ board: b })}
-                  >
-                    <div style={{ fontWeight: 800, fontSize: '15px' }}>{BOARD_LABELS[b].name}</div>
-                    <div style={{ fontSize: '13px', opacity: 0.8 }}>{BOARD_LABELS[b].detail}</div>
-                  </button>
-                ))}
-              </div>
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: 1,
+                      left: progress.negativeMarking ? 19 : 1,
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      background: '#fff',
+                      border: '1.5px solid var(--border-ink)',
+                    }}
+                  />
+                </span>
+                {progress.negativeMarking ? 'On, minus 1' : 'Off'}
+              </button>
             </div>
 
           </div>
@@ -381,7 +425,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Switch mode</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                You can also switch modes with the Mode button. I keep every mode open.
+                You can also switch with the Mode button. Every way to play stays open with me.
               </p>
               <div className="settings-mode-grid">
                 {SETTINGS_MODES.map(({ id, label, icon: Icon }) => (
@@ -402,10 +446,46 @@ export function SetupModal({
               </div>
             </div>
 
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
+                Pick chapter tracks. I keep these names in settings. You can mix tracks or pick more than one, and every class stays open.
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+                <button
+                  type="button"
+                  className={`lab-pick-card ${isAllIndiaMix(selectedTracks) ? 'active' : ''}`}
+                  onClick={() => saveCurriculumTracks([...INDIAN_CURRICULUM_TRACKS])}
+                >
+                  <div style={{ fontWeight: 800, fontSize: '15px' }}>{MIX_LABELS.allIndia.name}</div>
+                  <div style={{ fontSize: '13px', opacity: 0.8 }}>{MIX_LABELS.allIndia.detail}</div>
+                </button>
+                <button
+                  type="button"
+                  className={`lab-pick-card ${isMixAllTracks(selectedTracks) ? 'active' : ''}`}
+                  onClick={() => saveCurriculumTracks([...ALL_CURRICULUM_TRACKS])}
+                >
+                  <div style={{ fontWeight: 800, fontSize: '15px' }}>{MIX_LABELS.mixAll.name}</div>
+                  <div style={{ fontSize: '13px', opacity: 0.8 }}>{MIX_LABELS.mixAll.detail}</div>
+                </button>
+              </div>
+              <div className="preference-chip-row">
+                {CURRICULUM_TRACK_IDS.map((track) => (
+                  <button
+                    key={track}
+                    type="button"
+                    className={`subject-chip ${selectedTracks.includes(track) ? 'active' : ''}`}
+                    onClick={() => toggleCurriculumTrack(track)}
+                  >
+                    {TRACK_LABELS[track].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="settings-confirm-card">
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                Start the first-visit questions again. This clears saved subject, class, difficulty, timed or untimed sets, and negative marking. Scores, mastery, and local guest progress stay as they are.
+                I can ask the first-visit questions again. This clears saved subject, class, difficulty, timed or untimed sets, and negative marking. Your scores, mastery, and guest progress on this device stay as they are.
               </p>
               {!confirmPreferenceReset ? (
                 <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
@@ -429,8 +509,8 @@ export function SetupModal({
         {tab === 'settings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="feedback-banner" style={{ marginTop: 0 }}>
-              <strong>100% Free Open Play:</strong> Anyone can play every class, lab, and boss at random without signing
-              up or buying anything. Accounts exist purely so you can save and resume your progress across devices.
+              <strong>Play stays free:</strong> You can play every class, lab, and boss without signing
+              up or buying anything. Save Progress is optional, and it only exists so you can keep your progress across devices. I never show ads.
             </div>
 
             {/* Cloud Account Sync (Neon Postgres on Vercel) */}
@@ -438,7 +518,7 @@ export function SetupModal({
               <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-ink)', background: 'var(--bg-subtle)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '15px' }}>
-                    <Cloud size={16} color="#0057ff" /> Cloud Save Account
+                    <Cloud size={16} color="#0057ff" /> Save Progress account
                   </span>
                   {cloudUser && (
                     <button type="button" className="btn btn-sm" onClick={handleLogout}>
@@ -450,7 +530,7 @@ export function SetupModal({
                 {cloudUser ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: '#15803d' }}>
-                      Signed in as <strong>@{cloudUser.username}</strong> — stars, XP, and completed levels sync automatically.
+                      You&apos;re signed in as <strong>@{cloudUser.username}</strong>. I sync your stars, XP, and finished levels for you.
                     </div>
                     {!confirmDelete ? (
                       <button
@@ -466,7 +546,7 @@ export function SetupModal({
                     ) : (
                       <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <div style={{ fontSize: '13px', fontWeight: 700 }}>
-                          Delete the cloud account @{cloudUser.username}? Progress saved on this device stays, and guest play still works.
+                          Delete the Save Progress account @{cloudUser.username}? Progress saved on this device stays, and you can still play with me as a guest.
                         </div>
                         <input
                           type="password"
@@ -537,12 +617,12 @@ export function SetupModal({
                         type="email"
                         value={parentEmail}
                         onChange={(e) => setParentEmail(e.target.value)}
-                        placeholder="Parent email (optional, recovery only)"
+                        placeholder="Parent email (optional, only if you want a way back in)"
                         style={{ padding: '9px 12px', borderRadius: 10, border: '1.5px solid var(--border-soft)', fontWeight: 600 }}
                       />
                     )}
                     <button type="submit" className="btn btn-primary" disabled={authBusy}>
-                      {authBusy ? 'Saving...' : authMode === 'register' ? 'Create Save Account' : 'Sign In & Load Progress'}
+                      {authBusy ? 'Saving...' : authMode === 'register' ? 'Create Save Progress' : 'Sign in and load progress'}
                     </button>
                   </form>
                 )}
@@ -556,11 +636,11 @@ export function SetupModal({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  <CloudOff size={14} /> Local device save active (Cloud accounts enable automatically once Neon DATABASE_URL is set on Vercel)
+                  <CloudOff size={14} /> I&apos;m saving on this device. Optional Save Progress across devices turns on when cloud saving is ready.
                 </div>
                 <div>
                   <label htmlFor="explorer-name-input" style={{ display: 'block', fontWeight: 800, fontSize: '14px', marginBottom: 6 }}>
-                    Explorer Nickname
+                    What should I call you?
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input
@@ -589,7 +669,7 @@ export function SetupModal({
 
             <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-soft)', background: 'var(--bg-subtle)' }}>
               <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: 6 }}>
-                Portable Save Code (Works Offline Too)
+                Take this Save Code with you. It works offline too.
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input
@@ -616,7 +696,7 @@ export function SetupModal({
                   type="text"
                   value={restoreCode}
                   onChange={(e) => setRestoreCode(e.target.value)}
-                  placeholder="Paste a Save Code to restore..."
+                  placeholder="Paste a Save Code, and I'll restore it"
                   style={{
                     flex: 1,
                     padding: '8px 10px',
@@ -646,7 +726,7 @@ export function SetupModal({
                   {currentXp} / {nextLevelXp} XP to Level {level + 1} • Best Streak: {progress.bestStreak} • Fire {progress.fire ?? 0}
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 4 }}>
-                  Scores add up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
+                  Your scores keep adding up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 8 }}>
                   {rankGrowthCopy(progress)}
@@ -659,7 +739,7 @@ export function SetupModal({
                         <strong>{rank.name}</strong>
                         <span>
                           {rank.questionCount} questions
-                          {rank.advance ? ` • next needs ${rank.advance.setsRequired} sets at ${rank.advance.gradeNeeded}` : ' • top rank'}
+                          {rank.advance ? ` • I'll raise you after ${rank.advance.setsRequired} sets at ${rank.advance.gradeNeeded}` : " • I'm at the top with you"}
                         </span>
                       </li>
                     );
@@ -688,7 +768,7 @@ export function SetupModal({
                     <div style={{ fontWeight: 800, fontSize: '14px' }}>{SUBJECT_META[sub].label}</div>
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                       {st.answered === 0
-                        ? 'Not played yet'
+                        ? "You haven't played this with me yet"
                         : `${formatScore(progress.subjectScores?.[sub] ?? { correct: st.correct, attempted: st.answered, attempts: 0, points: st.correct })} stored (${pct}%)`}
                     </div>
                   </div>
@@ -713,7 +793,7 @@ export function SetupModal({
                     >
                       <div style={{ fontWeight: 800, fontSize: '14px' }}>{concept.label}</div>
                       <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                        {entry ? `${masteryLabel(entry.level)} • ${entry.correct} scored` : 'Play to earn stars'}
+                        {entry ? `${masteryLabel(entry.level)} • ${entry.correct} scored` : 'Play with me to earn stars'}
                       </div>
                     </div>
                   );
@@ -724,10 +804,10 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Finished sets</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                Each finished lab, orbit, boss fight, revision, or exam set is saved with its date, score, and every answer. Opening a saved set is a review only and does not change the cumulative score.
+                I save each finished lab, orbit, boss fight, revision, or exam set with its date, score, and every answer. Opening a saved set is only a review, and it does not change your cumulative score.
               </p>
               {(progress.completedSets ?? []).length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No finished sets yet. Complete a lab or question set to save the first one.</div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>You haven&apos;t finished a set with me yet. Finish a lab or question set, and I&apos;ll save the first one.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
                   {(progress.completedSets ?? []).map((set) => (
@@ -750,10 +830,10 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Saved milestones</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                AstroBubby saves a milestone when preferences are set or changed, a game or revision round finishes, or a topic reaches Streak master. Restoring one returns preferences and play progress to that saved point.
+                I save a milestone when you set or change preferences, finish a game or revision round, or reach Streak master on a topic. If you restore one, I put preferences and play progress back to that saved point.
               </p>
               {(progress.milestones ?? []).length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No milestones yet. Play or save preferences to create the first one.</div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No milestones yet. Play with me or save preferences, and I&apos;ll make the first one.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {(progress.milestones ?? []).map((milestone) => (
@@ -784,7 +864,7 @@ export function SetupModal({
               )}
               {pendingMilestoneId && (
                 <p style={{ margin: '8px 0 0', fontSize: '13px', fontWeight: 700 }}>
-                  Restore this milestone? Preferences and play progress will go back to that saved point.
+                  Restore this milestone? I&apos;ll put preferences and play progress back to that saved point.
                 </p>
               )}
             </div>
@@ -801,7 +881,7 @@ export function SetupModal({
             Privacy &amp; Kid Safety
           </button>
           <button type="button" className="btn btn-primary" onClick={onClose}>
-            Done &amp; Play
+            Done, let&apos;s play
           </button>
         </div>
       </div>
