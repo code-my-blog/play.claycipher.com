@@ -4,7 +4,7 @@ import { generatePoolQuestion } from './generators';
 import { pickQuestionDeck } from './questionPicker';
 import { questionContentKey } from './questionContent';
 import { getSubjectsForGrade } from './curriculum';
-import { resetSharedQuestionPoolForTests } from './sharedQuestionPool';
+import { mergeSharedQuestions, resetSharedQuestionPoolForTests } from './sharedQuestionPool';
 import { bindKidQuestionState, resetKidQuestionStateForTests } from './readyPool';
 import { hasRequiredQuestionTags } from './questionTags';
 import { trackHasQuestions } from './curriculumSelection';
@@ -132,6 +132,48 @@ describe('separate exam question banks', () => {
     expect(boardsForExamBank('jee-main')).toEqual(['jee-main']);
     expect(boardsForExamBank('jee-advanced')).toEqual(['jee-advanced']);
     expect(boardsForExamBank('iit')).toEqual(['iit']);
+  });
+
+  it('does not serve leftover placeholder drills from an earlier exam cache', () => {
+    mergeSharedQuestions([
+      {
+        id: 'sq:algebra|math|8|1|eamcet:0',
+        poolKey: 'algebra|math|8|1|eamcet',
+        question: {
+          id: 'sq:algebra|math|8|1|eamcet:0',
+          prompt: 'EAMCET item 1110613: a square side length x satisfies x² = 81. Which positive value of x is correct?',
+          formula: 'x^2 = 81',
+          options: ['8', '9', '10', '81'],
+          correctIndex: 1,
+          explanation: 'drill',
+          hint: 'drill',
+          subject: 'math',
+          difficulty: 1,
+          grades: [1, 12],
+          boards: ['eamcet'],
+          conceptId: 'algebra',
+        },
+      },
+    ]);
+    bindKidQuestionState({
+      grade: 8,
+      difficulty: 1,
+      questionSeed: 19,
+      curriculumMode: 'custom',
+      curriculumTracks: ['eamcet'],
+      board: 'combined',
+      readyQuestionIds: ['sq:algebra|math|8|1|eamcet:0'],
+      focusSubjects: ['math'],
+    });
+    const deck = pickQuestionDeck(8, 'combined', {
+      count: 6,
+      curriculumMode: 'custom',
+      curriculumTracks: ['eamcet'],
+      hardUnseen: true,
+    }).deck;
+    expect(deck.length).toBe(6);
+    expect(deck.some((question) => /item \d{5,}:/.test(question.prompt))).toBe(false);
+    expect(deck.every((question) => question.boards.includes('eamcet'))).toBe(true);
   });
 
   it('does not serve class questions for an exam-only pick', () => {

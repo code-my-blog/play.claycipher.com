@@ -6,7 +6,13 @@ import { getSubjectsForGrade } from './curriculum';
 import { questionContentKey } from './questionContent';
 import { conceptsForPool, poolKeyFor, sharedQuestionId, type PoolQuery } from './questionPools';
 import { stampQuestionTags, hasRequiredQuestionTags } from './questionTags';
-import { mergeSharedQuestions, pendingSharedUploads, markSharedUploaded, type SharedQuestionRecord } from './sharedQuestionPool';
+import {
+  dropPlaceholderExamQuestions,
+  mergeSharedQuestions,
+  pendingSharedUploads,
+  markSharedUploaded,
+  type SharedQuestionRecord,
+} from './sharedQuestionPool';
 
 const LIVE_API_ORIGIN = 'https://play.claycipher.com';
 const PAGE_SIZE = 200;
@@ -77,14 +83,16 @@ async function fetchExamBank(track: string): Promise<{ configured: boolean; ques
     };
     if (!body.configured) return { configured: false, questions: [] };
     configured = true;
-    const rows = (body.questions ?? [])
+    const page = body.questions ?? [];
+    const rows = page
       .filter((row) => row?.question && hasRequiredQuestionTags(stampQuestionTags(row.question)))
       .filter((row) => !isPlaceholderExamPrompt(row.question.prompt))
       .map((row) => ({ id: row.id, poolKey: row.poolKey, question: stampQuestionTags(row.question) }));
     questions.push(...rows);
     offset += PAGE_SIZE;
-    if (rows.length < PAGE_SIZE || (typeof body.total === 'number' && offset >= body.total)) break;
+    if (page.length < PAGE_SIZE || (typeof body.total === 'number' && offset >= body.total)) break;
   }
+  dropPlaceholderExamQuestions();
   return { configured, questions };
 }
 

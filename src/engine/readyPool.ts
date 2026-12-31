@@ -1,7 +1,7 @@
 import type { CompletedSet, CurriculumTrackId, DifficultyId, PlayerProgress, SubjectId } from '../types/game';
 import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
 import { examSubjectsForBank } from './examGenerators';
-import { examBankForTrack, isExamTrack } from './examBanks';
+import { examBankForTrack, isExamTrack, isPlaceholderExamPrompt } from './examBanks';
 import {
   FAR_ALONG_ANSWERED,
   FAR_ALONG_READY_SIZE,
@@ -17,7 +17,12 @@ import {
   type PoolQuery,
 } from './questionPools';
 import { questionContentKey } from './questionContent';
-import { ensureSharedQuestion, getSharedQuestion, hydrateSharedQuestionPool } from './sharedQuestionPool';
+import {
+  dropPlaceholderExamQuestions,
+  ensureSharedQuestion,
+  getSharedQuestion,
+  hydrateSharedQuestionPool,
+} from './sharedQuestionPool';
 import './generators';
 
 export { newQuestionSeed };
@@ -131,10 +136,15 @@ function queriesForProgress(progress: PlayerProgress): PoolQuery[] {
 
 export function prepareReadyPool(progress: PlayerProgress): PlayerProgress {
   hydrateSharedQuestionPool();
+  dropPlaceholderExamQuestions();
   const seed = progress.questionSeed > 0 ? progress.questionSeed : newQuestionSeed();
   const seen = new Set(progress.seenQuestionKeys ?? []);
   const target = readyPoolTargetSize(progress);
-  const existing = (progress.readyQuestionIds ?? []).filter((id) => !seen.has(id) && Boolean(getSharedQuestion(id)));
+  const existing = (progress.readyQuestionIds ?? []).filter((id) => {
+    if (seen.has(id)) return false;
+    const question = getSharedQuestion(id);
+    return Boolean(question && !isPlaceholderExamPrompt(question.prompt));
+  });
   const ready = [...existing];
   const queries = queriesForProgress({ ...progress, questionSeed: seed });
   let cursor = progress.readyPoolCursor ?? 0;

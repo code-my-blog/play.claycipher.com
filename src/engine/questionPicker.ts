@@ -7,7 +7,7 @@ import {
   selectionFromBoard,
 } from './curriculumSelection';
 import { generateProceduralQuestion } from './generators';
-import { isExamTrack } from './examBanks';
+import { isExamTrack, isPlaceholderExamPrompt } from './examBanks';
 import { CONCEPTS, conceptsForQuestion } from './mastery';
 import { currentKidQuestionState } from './readyPool';
 import { getSharedQuestion, listSharedQuestions, listSharedQuestionsForTracks } from './sharedQuestionPool';
@@ -171,6 +171,7 @@ export function pickQuestionDeck(
 
   const tryPush = (question: QuizQuestion | null, allowSeen = false) => {
     if (!question || deck.length >= count) return;
+    if (isPlaceholderExamPrompt(question.prompt)) return;
     if (!questionMatchesTracks(question, tracks)) return;
     const examQuestion = question.boards.some((board) => isExamTrack(board));
     if (!examQuestion && !(grade >= question.grades[0] && grade <= question.grades[1])) return;
@@ -193,6 +194,7 @@ export function pickQuestionDeck(
       const ready = getSharedQuestion(id);
       return Boolean(
         ready &&
+          !isPlaceholderExamPrompt(ready.prompt) &&
           ready.boards.includes(track) &&
           matchesFilters(ready, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
           matchesConcept(ready) &&
