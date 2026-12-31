@@ -49,5 +49,5 @@ export function promotionCopy(bar: number, met: boolean): string {
   if (met) {
     return `This set met your ${standard}% bar. You can Level up, or Master this more with a newer set at this level.`;
   }
-  return `This set is below your ${standard}% bar, so I will keep you at this level. Master this more starts a newer set. Every class, lab, chapter, and boss stays open.`;
+  return `This set is below your ${standard}% bar, so I will keep you at this level. Master this more starts a newer set.`;
 }

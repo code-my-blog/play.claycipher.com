@@ -91,6 +91,8 @@ describe('achievements progress report', () => {
     const copy = kidRankCopy(progress);
     expect(copy).toContain(RANK_GRADE_COPY);
     expect(copy).toContain(OPEN_PLAY_COPY);
+    expect(OPEN_PLAY_COPY).toBe('You can play any class, lab, or boss. Nothing is locked.');
+    expect(copy).not.toContain('stays open');
     expect(buildProgressReport(progress).rankCopy).toBe(copy);
     expect(REVIEW_SCORE_COPY).toMatch(/does not change my score/);
   });

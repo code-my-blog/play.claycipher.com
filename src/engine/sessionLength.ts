@@ -58,21 +58,21 @@ export function sessionRankCopy(
       : ` My short sets stay ${ranks.questionCount} questions at ${ranks.current.name}.`;
   if (voice === 'panel') {
     if (!ranks.next || !ranks.gradeNeeded) {
-      return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} This is my top rank. Every class, lab, chapter, and boss stays open for me. My scores keep adding up.`;
+      return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} This is my top rank. My scores keep adding up.`;
     }
     const average = ranks.averageGrade
       ? ` My average at this rank is ${ranks.averageGrade}.`
       : ' I have not finished a set at this rank yet.';
-    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} Next I can climb to ${ranks.next.name}. If I clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}, I rank up. I've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Every class, lab, chapter, and boss stays open for me. My scores keep adding up.`;
+    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} Next I can climb to ${ranks.next.name}. If I clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}, I rank up. I've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} My scores keep adding up.`;
   }
   if (!ranks.next || !ranks.gradeNeeded) {
     return voice === 'growth'
-      ? `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} This is my top rank. Every class, lab, chapter, and boss still stays open for you.`
+      ? `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} This is my top rank.`
       : `I reached ${ranks.current.name}, my top rank. I still get ${length} in a set.${shortNote}`;
   }
   if (voice === 'growth') {
     const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : " You haven't cleared a set with me at this rank yet.";
-    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} Next I'll move you to ${ranks.next.name}. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Every class, lab, chapter, and boss stays open. Your scores keep adding up.`;
+    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} Next I'll move you to ${ranks.next.name}. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Your scores keep adding up.`;
   }
   const average = ranks.averageGrade ? ` My average at this rank is ${ranks.averageGrade}.` : ' I have not finished a scored set at this rank yet.';
   return `I am ${ranks.current.name}. I get ${length} in a set.${shortNote} Next I can reach ${ranks.next.name}. I need ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}. I have finished ${ranks.setsCleared} of ${ranks.setsRequired}.${average}`;

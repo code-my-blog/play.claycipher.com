@@ -64,8 +64,7 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
       <section>
         <h3>Bosses</h3>
         <p>
-          When I get a question right, I hit their shield. If I miss, I can try them again. Both bosses stay open.
-          Nobody asks me to pay.
+          When I get a question right, I hit their shield. If I miss, I can try them again. Nobody asks me to pay.
         </p>
         <ul className="game-panel-bosses">
           {BOSS_ROSTER.map((boss) => {

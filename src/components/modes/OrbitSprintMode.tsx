@@ -311,7 +311,7 @@ export function OrbitSprintMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.orbitBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Orbit Sprint</h1>
-          <p className="scene-banner-sub">Tap Chapter to pick a station or a Random Mix. Every chapter stays open, and your scores keep adding up.</p>
+          <p className="scene-banner-sub">Tap Chapter to pick a station or a Random Mix. You can play any class, lab, or boss. Nothing is locked. Your scores keep adding up.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
@@ -355,6 +355,7 @@ export function OrbitSprintMode({
               <EndOfSetScreen
                 set={finishedSet}
                 overallScore={overallScore}
+                showOpenPlay={false}
                 actions={
                   <PostSetActions
                     set={finishedSet}

@@ -17,9 +17,10 @@ interface EndOfSetScreenProps {
   readOnly?: boolean;
   actions?: ReactNode;
   onClose?: () => void;
+  showOpenPlay?: boolean;
 }
 
-export function EndOfSetScreen({ set, overallScore, readOnly = false, actions, onClose }: EndOfSetScreenProps) {
+export function EndOfSetScreen({ set, overallScore, readOnly = false, actions, onClose, showOpenPlay = true }: EndOfSetScreenProps) {
   const percent = setPercent(set.score);
   const storyOn = useStoryOn();
   return (
@@ -32,7 +33,7 @@ export function EndOfSetScreen({ set, overallScore, readOnly = false, actions, o
         {percent !== null ? ` • My grade ${gradeFromPercent(percent)}` : ''}
       </p>
       {readOnly ? <p className="end-set-note">{REVIEW_SCORE_COPY}</p> : null}
-      <p className="end-set-note">{OPEN_PLAY_COPY}</p>
+      {showOpenPlay ? <p className="end-set-note">{OPEN_PLAY_COPY}</p> : null}
       {storyOn ? (
         <div className="helper-line score-helper" data-helper="Tally">
           <span className="helper-avatar tally" aria-hidden="true">

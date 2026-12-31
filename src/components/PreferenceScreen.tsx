@@ -11,6 +11,7 @@ import {
 import { DEFAULT_PROMOTION_BAR, normalizePromotionBar } from '../engine/promotion';
 import { SESSION_LENGTH_OPTIONS, normalizeSessionLength } from '../engine/sessionLength';
 import type { DifficultyId, Grade, PlayerProgress, SessionLengthId, SubjectId } from '../types/game';
+import { OPEN_PLAY_COPY } from '../engine/progressReport';
 import { CurriculumPicker } from './CurriculumPicker';
 import { DifficultySlider } from './DifficultySlider';
 import { PreferenceSwitch } from './PreferenceSwitch';
@@ -85,6 +86,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
           <div>
             <p className="preference-kicker">AstroBubby</p>
             <h1 id="preference-title">Play setup</h1>
+            <p className="preference-lead">{OPEN_PLAY_COPY}</p>
           </div>
         </div>
 

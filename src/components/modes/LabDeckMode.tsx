@@ -202,7 +202,7 @@ export function LabDeckMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.labBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Lab Deck</h1>
-          <p className="scene-banner-sub">I have reactions, forces, coins, and word puzzles ready. Tap Lab when you want a different station. Every lab stays open.</p>
+          <p className="scene-banner-sub">I have reactions, forces, coins, and word puzzles ready. Tap Lab when you want a different station. You can play any class, lab, or boss. Nothing is locked.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
@@ -244,6 +244,7 @@ export function LabDeckMode({
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
+            showOpenPlay={false}
             actions={
               <PostSetActions
                 set={finishedSet}

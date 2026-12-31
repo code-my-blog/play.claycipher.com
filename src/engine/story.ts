@@ -25,7 +25,7 @@ export const RANK_PLACES: RankPlace[] = [
   { rankId: 'comet', place: 'Comet Trail', line: 'A faster path opens here after Spark.' },
   { rankId: 'nebula', place: 'Nebula Garden', line: 'This cloud garden opens when you reach Nebula.' },
   { rankId: 'galaxy', place: 'Galaxy Harbour', line: 'This harbour opens when you reach Galaxy.' },
-  { rankId: 'cosmos', place: 'Cosmos Lookout', line: 'This lookout is my last place on the map. Every earlier place stays open.' },
+  { rankId: 'cosmos', place: 'Cosmos Lookout', line: 'This lookout is my last place on the map. Every earlier place is still here.' },
 ];
 
 export type MapPlaceStatus = 'here' | 'open' | 'ahead';
@@ -115,9 +115,9 @@ export function mapOpenCopy(rankId: RankId | string | undefined): string {
   const current = rankById(rankId);
   const next = PLAY_RANKS[rankIndex(current.id) + 1];
   if (!next) {
-    return `The map is open through ${rankPlace(current.id).place}. Every class, lab, chapter, and boss stays open.`;
+    return `The map is open through ${rankPlace(current.id).place}.`;
   }
-  return `I'll open ${rankPlace(next.id).place} when you reach ${next.name}. Every class, lab, chapter, and boss stays open now.`;
+  return `I'll open ${rankPlace(next.id).place} when you reach ${next.name}.`;
 }
 
 export function chapterMission(chapterId: string | null | undefined, fallbackTitle?: string): { kicker: string; lines: string[] } {
@@ -125,7 +125,7 @@ export function chapterMission(chapterId: string | null | undefined, fallbackTit
     return {
       kicker: 'Random Mix',
       lines: [
-        "A mixed set keeps every subject warm, so one skill does not go quiet. I'll pull questions from the chapters that stay open for you.",
+        "A mixed set keeps every subject warm, so one skill does not go quiet. I'll pull questions from any chapter you pick.",
       ],
     };
   }

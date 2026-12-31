@@ -349,7 +349,7 @@ export function RevisionMode({
             <p className="preference-kicker">{path === 'exam' ? "Let's prep for a test" : 'Come revise with me'}</p>
             <h2 style={{ margin: '4px 0 6px' }}>{path === 'exam' ? "I'll help you get ready for a test" : 'Pick a subject, chapter, or concept to revise'}</h2>
             <p className="preference-lead" style={{ margin: 0 }}>
-              Pick any subject, chapter, or concept. I&apos;ll look for questions you have not seen yet. Every class stays open, and your scores still add up.
+              Pick any subject, chapter, or concept. I&apos;ll look for questions you have not seen yet. You can play any class, lab, or boss. Nothing is locked. Your scores still add up.
             </p>
           </div>
 

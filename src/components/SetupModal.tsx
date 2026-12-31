@@ -14,6 +14,7 @@ import {
   type CurriculumTrackId,
 } from '../engine/curriculum';
 import { CurriculumPicker } from './CurriculumPicker';
+import { OPEN_PLAY_COPY } from '../engine/progressReport';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
 import { PLAY_RANKS, rankProgress } from '../engine/ranks';
 import { SESSION_LENGTH_OPTIONS, normalizeSessionLength, sessionRankCopy } from '../engine/sessionLength';
@@ -239,6 +240,7 @@ export function SetupModal({
 
         {tab === 'preferences' && (
           <div className="pref-sheet">
+            <p className="preference-lead">{OPEN_PLAY_COPY}</p>
             <div className="pref-row pref-row-stack">
               <span className="pref-row-label">Class</span>
               <div className="pref-grade-row" role="group" aria-label="Class">
@@ -384,7 +386,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Switch mode</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                You can also switch with the Mode button. Every way to play stays open with me.
+                You can also switch with the Mode button.
               </p>
               <div className="settings-mode-grid">
                 {SETTINGS_MODES.map(({ id, label, icon: Icon }) => (
@@ -434,8 +436,7 @@ export function SetupModal({
         {tab === 'settings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="feedback-banner" style={{ marginTop: 0 }}>
-              <strong>Play stays free:</strong> You can play every class, lab, and boss without signing
-              up or buying anything. Save Progress is optional, and it only exists so you can keep your progress across devices. I never show ads.
+              <strong>Play stays free:</strong> You can play any class, lab, or boss. Nothing is locked. Save Progress is optional, and it only exists so you can keep your progress across devices. I never show ads.
             </div>
 
             {/* Cloud Account Sync (Neon Postgres on Vercel) */}

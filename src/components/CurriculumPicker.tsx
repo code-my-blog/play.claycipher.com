@@ -38,7 +38,7 @@ export function CurriculumPicker({ tracks, onChange }: CurriculumPickerProps) {
   return (
     <div className="curriculum-picker">
       <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
-        Pick chapter tracks. I keep these names in settings. You can mix tracks or pick more than one, and every class stays open.
+        Pick chapter tracks. I keep these names in settings. You can mix tracks or pick more than one.
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
         <button

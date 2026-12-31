@@ -71,7 +71,7 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <Swords size={18} /> Meet the bosses
           </h2>
           <p>
-            Come find me on Star Bridge. I&apos;ll introduce you to both guardians. Hit a shield with a correct answer. Miss, and the boss is still there. Try again. Both stay open from the start, and neither sits behind a paywall.
+            Come find me on Star Bridge. I&apos;ll introduce you to both guardians. Hit a shield with a correct answer. Miss, and the boss is still there. Try again.
           </p>
           <ul className="landing-list">
             {BOSS_ROSTER.map((boss) => (
@@ -92,8 +92,8 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <li>I don&apos;t need your real name. A nickname is enough if you want to save.</li>
             <li>A parent email is optional. You never need one to play.</li>
             <li>If you play as a guest, I keep your progress on this device unless you sign in to save it.</li>
-            <li>I keep every class, lab, chapter, and boss open.</li>
-            <li>You start with me at Spark, with 15 questions in a short set. Short sets stay between 15 and 20 questions as I rank up. I can also play 50 questions, 100 questions, or keep going until you tap Stop. I move you to Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Every class, lab, chapter, and boss stays open. Your scores keep adding up.</li>
+            <li>You can play any class, lab, or boss. Nothing is locked.</li>
+            <li>You start with me at Spark, with 15 questions in a short set. Short sets stay between 15 and 20 questions as I rank up. I can also play 50 questions, 100 questions, or keep going until you tap Stop. I move you to Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Your scores keep adding up.</li>
           </ul>
           <p className="landing-note">
             Want the full details? Open the{' '}

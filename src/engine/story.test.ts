@@ -46,8 +46,9 @@ describe('story and characters', () => {
     expect(currentPlaceCopy('spark')).toContain('Launch Pad');
     expect(mapPlacesForRank('spark')[0].status).toBe('here');
     expect(mapOpenCopy('spark')).toContain('Comet Trail');
-    expect(mapOpenCopy('spark')).toContain('stays open');
-    expect(mapOpenCopy('cosmos')).toContain('stays open');
+    expect(mapOpenCopy('spark')).not.toContain('Every class, lab');
+    expect(mapOpenCopy('cosmos')).toContain('Cosmos Lookout');
+    expect(mapOpenCopy('cosmos')).not.toContain('Every class, lab');
   });
 
   it('writes a short first-person mission and reacts to the score without board names', () => {

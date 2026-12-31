@@ -16,7 +16,7 @@ export interface ReportQuestion {
 }
 
 export const REVIEW_SCORE_COPY = 'Looking at a saved set does not change my score.';
-export const OPEN_PLAY_COPY = 'Every class, lab, chapter, and boss stays open for me.';
+export const OPEN_PLAY_COPY = 'You can play any class, lab, or boss. Nothing is locked.';
 export const RANK_GRADE_COPY = 'My rank goes up when my set grades are high enough.';
 
 export function kidRankCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents' | 'sessionLength'>): string {

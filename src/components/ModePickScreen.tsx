@@ -24,7 +24,7 @@ export function ModePickScreen({ onPick }: ModePickScreenProps) {
             <p className="preference-kicker">Pick a way to play with me</p>
             <h1 id="mode-pick-title">Where do you want to start?</h1>
             <p className="preference-lead">
-              Pick where you want to start, and I&apos;ll keep the play screen quiet. Use Mode to switch how we play, and Theme to change how I look. Every way to play stays open.
+              Pick where you want to start, and I&apos;ll keep the play screen quiet. Use Mode to switch how we play, and Theme to change how I look. You can play any class, lab, or boss. Nothing is locked.
             </p>
           </div>
         </div>

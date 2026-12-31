@@ -404,11 +404,7 @@ export function StarBridgeMode({
           <p className="preference-kicker">Star Bridge</p>
           <h2>I&apos;m {boss.name}</h2>
           <p>
-            Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. I stay open, and there is no paywall.{' '}
-            {BOSS_ROSTER.filter((item) => item.id !== boss.id)
-              .map((item) => item.name)
-              .join(' and ')}{' '}
-            stays open too.
+            Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. You can play any class, lab, or boss. Nothing is locked.
           </p>
           <div className="boss-shelf" aria-label="Bosses already beaten">
             {BOSS_ROSTER.map((item) => {
@@ -478,12 +474,13 @@ export function StarBridgeMode({
               <>
                 <p className="preference-kicker">You did it</p>
                 <h2>You beat me!</h2>
-                <p>{boss.victoryLine} I stay open if you want a rematch. There is still no paywall.</p>
+                <p>{boss.victoryLine} Try me again if you want a rematch.</p>
               </>
             ) : null}
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
+            showOpenPlay={false}
             actions={
               <PostSetActions
                 set={finishedSet}
