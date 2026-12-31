@@ -25,14 +25,14 @@ function finishSet(state: PlayerProgress, correct: number, attempted: number, id
 }
 
 describe('play ranks', () => {
-  it('starts a new kid at Spark with 5 questions and names the grade for the next rank', () => {
+  it('starts a new kid at Spark with 15 questions and names the grade for the next rank', () => {
     const ranks = rankProgress(createDefaultProgress());
     expect(ranks.current.name).toBe('Spark');
-    expect(ranks.questionCount).toBe(5);
+    expect(ranks.questionCount).toBe(15);
     expect(ranks.next?.name).toBe('Comet');
     expect(ranks.gradeNeeded).toBe('A+');
     expect(PLAY_RANKS.map((rank) => rank.name)).toEqual(['Spark', 'Comet', 'Nebula', 'Galaxy', 'Cosmos']);
-    expect(PLAY_RANKS.map((rank) => rank.questionCount)).toEqual([5, 6, 8, 10, 12]);
+    expect(PLAY_RANKS.map((rank) => rank.questionCount)).toEqual([15, 16, 18, 19, 20]);
     expect(PLAY_RANKS.map((rank) => rank.advance?.gradeNeeded ?? null)).toEqual(['A+', 'A++', 'A++', 'A+++', null]);
     expect(gradeFromPercent(90)).toBe('A+');
     expect(gradeFromPercent(94)).toBe('A+');
@@ -56,7 +56,7 @@ describe('play ranks', () => {
     state = finishSet(state, 5, 5, 'spark-high-1');
     state = finishSet(state, 5, 5, 'spark-high-2');
     expect(rankProgress(state).current.name).toBe('Comet');
-    expect(rankProgress(state).questionCount).toBe(6);
+    expect(rankProgress(state).questionCount).toBe(16);
     expect(rankProgress(state).gradeNeeded).toBe('A++');
     expect(state.overallScore.points).toBe(0);
     expect(state.completedSets).toHaveLength(4);

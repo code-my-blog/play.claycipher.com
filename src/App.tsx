@@ -39,8 +39,9 @@ import {
   resetProgress,
   saveProgress,
 } from './engine/storage';
-import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
+import { applyRankFromSet } from './engine/ranks';
 import { nextPlayLevel, normalizePlayLevel, normalizePromotionBar } from './engine/promotion';
+import { isPerpetualSession, resolveSessionQuestionCount, sessionHudLabel } from './engine/sessionLength';
 import { appendCompletedSet } from './engine/setHistory';
 import { prepareReadyPool } from './engine/readyPool';
 import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
@@ -300,6 +301,8 @@ export function App() {
 
   const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
   const playStarted = progress.landingSeen && progress.preferencesSet && progress.modeChosen;
+  const perpetualSession = isPerpetualSession(progress.sessionLength);
+  const sessionQuestionCount = perpetualSession ? 1 : resolveSessionQuestionCount(progress);
 
   const revisionProps = {
     grade: progress.grade,
@@ -317,7 +320,8 @@ export function App() {
     adaptiveLevels: progress.adaptiveLevels,
     negativeMarking: progress.negativeMarking,
     timedSets: progress.timedSets,
-    questionCount: rankProgress(progress).questionCount,
+    questionCount: sessionQuestionCount,
+    perpetual: perpetualSession,
     promotionBarPercent: normalizePromotionBar(progress.promotionBarPercent),
     playLevel: normalizePlayLevel(progress.playLevel),
     onDeckServed: handleDeckServed,
@@ -358,7 +362,7 @@ export function App() {
         >
           {panelVisible
             ? 'Hide my play'
-            : `My play • ${rankHudLabel(progress)} • ${formatScore(progress.overallScore)} • streak ${progress.streak}`}
+            : `My play • ${sessionHudLabel(progress)} • ${formatScore(progress.overallScore)} • streak ${progress.streak}`}
         </button>
       )}
 
@@ -384,6 +388,9 @@ export function App() {
             promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
             playLevel={normalizePlayLevel(progress.playLevel)}
             onLevelUp={handleLevelUp}
+            questionCount={sessionQuestionCount}
+            perpetual={perpetualSession}
+            seenLabIds={progress.completedLabs}
           />
         )}
 
@@ -408,7 +415,8 @@ export function App() {
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
-            questionCount={rankProgress(progress).questionCount}
+            questionCount={sessionQuestionCount}
+            perpetual={perpetualSession}
             promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
             playLevel={normalizePlayLevel(progress.playLevel)}
             onDeckServed={handleDeckServed}
@@ -437,7 +445,8 @@ export function App() {
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
-            questionCount={rankProgress(progress).questionCount}
+            questionCount={sessionQuestionCount}
+            perpetual={perpetualSession}
             promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
             playLevel={normalizePlayLevel(progress.playLevel)}
             onDeckServed={handleDeckServed}

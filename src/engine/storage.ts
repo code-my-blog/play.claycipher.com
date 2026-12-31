@@ -13,6 +13,7 @@ import './generators';
 import { mergeMilestones, normalizeMilestones } from './milestones';
 import { defaultRankState, hydrateRankFromSets, mergeRankState, normalizeRankState } from './ranks';
 import { DEFAULT_PROMOTION_BAR, normalizePlayLevel, normalizePromotionBar } from './promotion';
+import { normalizeSessionLength } from './sessionLength';
 import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
 import {
   addAttemptCount,
@@ -67,6 +68,7 @@ export function createDefaultProgress(): PlayerProgress {
     timedSets: false,
     promotionBarPercent: DEFAULT_PROMOTION_BAR,
     playLevel: 1,
+    sessionLength: 'short',
     adaptiveLevels: {},
     seenQuestionKeys: [],
     lastQuestionKey: null,
@@ -140,6 +142,7 @@ export function loadProgress(): PlayerProgress {
       timedSets: Boolean(parsed.timedSets),
       promotionBarPercent: normalizePromotionBar(parsed.promotionBarPercent),
       playLevel: normalizePlayLevel(parsed.playLevel),
+      sessionLength: normalizeSessionLength(parsed.sessionLength),
       adaptiveLevels: parsed.adaptiveLevels ?? {},
       seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-10000) : [],
       lastQuestionKey: parsed.lastQuestionKey ?? null,
@@ -201,6 +204,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     negativeMarking: defaults.negativeMarking,
     timedSets: defaults.timedSets,
     promotionBarPercent: defaults.promotionBarPercent,
+    sessionLength: defaults.sessionLength,
     adaptiveLevels: {},
     preferencesSet: false,
     preferencesCleared: true,
@@ -389,7 +393,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
 function mergedPreferences(
   local: PlayerProgress,
   remote: Partial<PlayerProgress>
-): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'promotionBarPercent' | 'adaptiveLevels'> {
+): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'promotionBarPercent' | 'sessionLength' | 'adaptiveLevels'> {
   const localCleared = Boolean(local.preferencesCleared) && !local.preferencesSet;
   const remoteCleared = Boolean(remote.preferencesCleared) && !remote.preferencesSet;
   if (localCleared) {
@@ -402,6 +406,7 @@ function mergedPreferences(
       negativeMarking: local.negativeMarking,
       timedSets: Boolean(local.timedSets),
       promotionBarPercent: normalizePromotionBar(local.promotionBarPercent),
+      sessionLength: normalizeSessionLength(local.sessionLength),
       adaptiveLevels: local.adaptiveLevels ?? {},
     };
   }
@@ -415,6 +420,7 @@ function mergedPreferences(
       negativeMarking: Boolean(remote.negativeMarking),
       timedSets: Boolean(remote.timedSets),
       promotionBarPercent: normalizePromotionBar(remote.promotionBarPercent ?? local.promotionBarPercent),
+      sessionLength: normalizeSessionLength(remote.sessionLength ?? local.sessionLength),
       adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
     };
   }
@@ -429,6 +435,9 @@ function mergedPreferences(
     promotionBarPercent: local.preferencesSet
       ? normalizePromotionBar(local.promotionBarPercent)
       : normalizePromotionBar(remote.promotionBarPercent ?? local.promotionBarPercent),
+    sessionLength: local.preferencesSet
+      ? normalizeSessionLength(local.sessionLength)
+      : normalizeSessionLength(remote.sessionLength ?? local.sessionLength),
     adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
   };
 }

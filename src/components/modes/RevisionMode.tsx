@@ -10,12 +10,14 @@ import { questionKey } from '../../engine/questionPicker';
 import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
+import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SessionStopBar } from '../SessionStopBar';
 import { SetTimer } from '../SetTimer';
 
 type RevisionPath = 'topic' | 'exam';
@@ -48,6 +50,7 @@ interface RevisionModeProps {
   questionCount: number;
   promotionBarPercent: number;
   playLevel: number;
+  perpetual: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
   onLevelUp: () => void;
@@ -75,6 +78,7 @@ export function RevisionMode({
   questionCount,
   promotionBarPercent,
   playLevel,
+  perpetual,
   onDeckServed,
   onSetComplete,
   onLevelUp,
@@ -122,7 +126,7 @@ export function RevisionMode({
 
   const currentQ = deck[idx];
   const modeId: GameModeId = path === 'exam' ? 'exam' : 'revise';
-  const roundCount = questionCount;
+  const roundCount = perpetual ? 1 : questionCount;
 
   function sessionOptions(extraSeen: string[] = [], level = playLevel) {
     const seenKeys = Array.from(new Set([...blockedRef.current, ...extraSeen]));
@@ -218,24 +222,33 @@ export function RevisionMode({
     }
   }
 
+  function finishRound() {
+    const set = buildCompletedSet({
+      mode: modeId,
+      title: path === 'exam' ? 'Exam Prep set' : `Revise • ${heading}`,
+      items: reviewRef.current,
+      negativeMarking,
+      elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+    });
+    setFinishedSet(set);
+    setRoundDone(true);
+    onSetComplete(set);
+    onAttemptComplete({
+      subject: path === 'topic' && topicKind === 'subject' ? subject : currentQ?.subject,
+      chapterId: path === 'topic' && topicKind === 'chapter' ? chapterId : currentQ?.chapterId,
+      mode: modeId,
+    });
+  }
+
+  function handleStop() {
+    if (roundDone) return;
+    finishRound();
+  }
+
   function goNext(fromAuto = false) {
     if (!fromAuto && selectedOpt === null) return;
-    if (idx + 1 >= deck.length) {
-      const set = buildCompletedSet({
-        mode: modeId,
-        title: path === 'exam' ? 'Exam Prep set' : `Revise • ${heading}`,
-        items: reviewRef.current,
-        negativeMarking,
-        elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
-      });
-      setFinishedSet(set);
-      setRoundDone(true);
-      onSetComplete(set);
-      onAttemptComplete({
-        subject: path === 'topic' && topicKind === 'subject' ? subject : currentQ?.subject,
-        chapterId: path === 'topic' && topicKind === 'chapter' ? chapterId : currentQ?.chapterId,
-        mode: modeId,
-      });
+    if (!perpetual && idx + 1 >= questionCount) {
+      finishRound();
       return;
     }
     const used = deck.map(questionKey);
@@ -247,9 +260,13 @@ export function RevisionMode({
     if (followUp.deck[0]) {
       setDeck((prev) => {
         const copy = [...prev];
-        copy[idx + 1] = followUp.deck[0];
+        if (perpetual) copy.push(followUp.deck[0]);
+        else copy[idx + 1] = followUp.deck[0];
         return copy;
       });
+    } else if (perpetual) {
+      finishRound();
+      return;
     }
     setIdx((value) => value + 1);
     setSelectedOpt(null);
@@ -430,7 +447,7 @@ export function RevisionMode({
       <div className="game-card-body">
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
-            {heading} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
+            {heading} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {sessionProgressLabel(idx, questionCount, perpetual)}
           </span>
           <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
             <SetTimer timed={timedSets} active={started && !roundDone} resetKey={timerKey} />
@@ -484,10 +501,11 @@ export function RevisionMode({
             {currentQ.explanation}
           </div>
         )}
+        <SessionStopBar perpetual={perpetual} answered={idx + (selectedOpt !== null ? 1 : 0)} onStop={handleStop} />
         {selectedOpt !== null && selectedOpt !== currentQ.correctIndex && (
           <div style={{ marginTop: 16 }}>
             <button type="button" className="btn btn-primary" onClick={() => goNext()}>
-              Next question
+              {!perpetual && idx + 1 >= questionCount ? 'Finish set' : 'Next question'}
             </button>
           </div>
         )}

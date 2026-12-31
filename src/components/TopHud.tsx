@@ -1,6 +1,6 @@
 import { Flame, Network, Save, Settings, Star, Trophy } from 'lucide-react';
 import { ART } from '../assets/art';
-import { rankHudLabel } from '../engine/ranks';
+import { sessionHudLabel } from '../engine/sessionLength';
 import { getLevelFromXp } from '../engine/storage';
 import type { GameModeId, PlayerProgress } from '../types/game';
 
@@ -41,7 +41,7 @@ export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchi
               Class {progress.grade} • Level {level}
             </div>
             <div className="brand-rank" id="hud-rank">
-              {rankHudLabel(progress)}
+              {sessionHudLabel(progress)}
             </div>
           </div>
         </button>

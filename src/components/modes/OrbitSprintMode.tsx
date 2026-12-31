@@ -9,12 +9,14 @@ import { questionKey } from '../../engine/questionPicker';
 import { formatScore, type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
+import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SessionStopBar } from '../SessionStopBar';
 import { SetTimer } from '../SetTimer';
 
 interface OrbitSprintModeProps {
@@ -46,6 +48,7 @@ interface OrbitSprintModeProps {
   questionCount: number;
   promotionBarPercent: number;
   playLevel: number;
+  perpetual: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
   onLevelUp: () => void;
@@ -73,11 +76,13 @@ export function OrbitSprintMode({
   questionCount,
   promotionBarPercent,
   playLevel,
+  perpetual,
   onDeckServed,
   onSetComplete,
   onLevelUp,
 }: OrbitSprintModeProps) {
   const playDifficulty = difficultyForPlayLevel(difficulty, playLevel);
+  const dealCount = perpetual ? 1 : questionCount;
   const chapters = useMemo(() => getChaptersFor(grade, board, curriculumTracks), [grade, board, curriculumTracks]);
   const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
@@ -87,12 +92,12 @@ export function OrbitSprintMode({
     adaptiveRef.current = adaptiveLevels;
     blockedRef.current = blockedKeys;
   }, [adaptiveLevels, blockedKeys]);
-  const roundKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}`;
+  const roundKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}:${questionCount}:${perpetual ? 'p' : 'f'}`;
   // null means "Random All-Subjects Mix"
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
     buildTrackedQuestionDeck(grade, board, {
-      count: questionCount,
+      count: dealCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects,
@@ -120,7 +125,7 @@ export function OrbitSprintMode({
     setActiveChapterId(null);
     setDeck(
       buildTrackedQuestionDeck(grade, board, {
-        count: questionCount,
+        count: dealCount,
         seenKeys: blockedKeys,
         lastKey: lastQuestionKey,
         focusSubjects,
@@ -153,7 +158,7 @@ export function OrbitSprintMode({
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: ch?.subject,
       chapterId: ch?.id,
-      count: questionCount,
+      count: dealCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: chapterId ? undefined : focusSubjects,
@@ -228,26 +233,35 @@ export function OrbitSprintMode({
     });
   }
 
+  function finishRound() {
+    const set = buildCompletedSet({
+      mode: 'sprint',
+      title: activeChapter ? `Orbit Sprint • ${activeChapter.title}` : 'Orbit Sprint • Random Mix',
+      items: reviewRef.current,
+      negativeMarking,
+      elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+    });
+    setFinishedSet(set);
+    setRoundDone(true);
+    onSetComplete(set);
+    onAttemptComplete({
+      subject: activeChapter?.subject,
+      chapterId: activeChapterId,
+      mode: 'sprint',
+    });
+    if (activeChapterId && roundScore >= 3) {
+      onChapterComplete(activeChapterId);
+    }
+  }
+
+  function handleStop() {
+    if (roundDone) return;
+    finishRound();
+  }
+
   function handleNext() {
-    if (idx + 1 >= deck.length) {
-      const set = buildCompletedSet({
-        mode: 'sprint',
-        title: activeChapter ? `Orbit Sprint • ${activeChapter.title}` : 'Orbit Sprint • Random Mix',
-        items: reviewRef.current,
-        negativeMarking,
-        elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
-      });
-      setFinishedSet(set);
-      setRoundDone(true);
-      onSetComplete(set);
-      onAttemptComplete({
-        subject: activeChapter?.subject,
-        chapterId: activeChapterId,
-        mode: 'sprint',
-      });
-      if (activeChapterId && roundScore >= 3) {
-        onChapterComplete(activeChapterId);
-      }
+    if (!perpetual && idx + 1 >= questionCount) {
+      finishRound();
       return;
     }
     const used = deck.map(questionKey);
@@ -256,9 +270,13 @@ export function OrbitSprintMode({
       onDeckServed(picked.seenKeys, picked.lastKey);
       setDeck((prev) => {
         const copy = [...prev];
-        copy[idx + 1] = picked.deck[0];
+        if (perpetual) copy.push(picked.deck[0]);
+        else copy[idx + 1] = picked.deck[0];
         return copy;
       });
+    } else if (perpetual) {
+      finishRound();
+      return;
     }
     setIdx((i) => i + 1);
     setSelectedOpt(null);
@@ -345,7 +363,7 @@ export function OrbitSprintMode({
                 {/* Progress & Combo Bar */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
-                    {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
+                    {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {sessionProgressLabel(idx, questionCount, perpetual)}
                   </span>
                   <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
                     <SetTimer timed={timedSets} active={!roundDone} resetKey={timerKey} />
@@ -359,7 +377,7 @@ export function OrbitSprintMode({
                 <div style={{ width: '100%', height: 9, borderRadius: 99, background: 'var(--bg-subtle)', border: '1.5px solid var(--border-ink)', overflow: 'hidden', marginBottom: 16 }}>
                   <div
                     style={{
-                      width: `${((idx + (selectedOpt !== null ? 1 : 0)) / deck.length) * 100}%`,
+                      width: `${perpetual ? Math.min(100, ((idx + (selectedOpt !== null ? 1 : 0)) % 20) * 5) : ((idx + (selectedOpt !== null ? 1 : 0)) / questionCount) * 100}%`,
                       height: '100%',
                       background: 'var(--btn-primary-bg)',
                       transition: 'width 0.3s ease',
@@ -422,6 +440,8 @@ export function OrbitSprintMode({
                   </div>
                 )}
 
+                <SessionStopBar perpetual={perpetual} answered={idx + (selectedOpt !== null ? 1 : 0)} onStop={handleStop} />
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 10 }}>
                   <button
                     type="button"
@@ -434,7 +454,7 @@ export function OrbitSprintMode({
 
                   {selectedOpt !== null && selectedOpt !== currentQ.correctIndex && (
                     <button type="button" className="btn btn-primary" onClick={handleNext}>
-                      {idx + 1 >= deck.length ? 'Finish Orbit' : 'Next Question'} <ArrowRight size={16} />
+                      {!perpetual && idx + 1 >= questionCount ? 'Finish Orbit' : 'Next Question'} <ArrowRight size={16} />
                     </button>
                   )}
                 </div>

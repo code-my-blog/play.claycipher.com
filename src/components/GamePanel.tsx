@@ -1,6 +1,7 @@
 import { Flame, Star, Trophy } from 'lucide-react';
 import { BOSS_ROSTER } from '../engine/curriculum';
 import { GRADE_BAND_COPY, rankProgress } from '../engine/ranks';
+import { sessionLengthLabel, sessionRankCopy } from '../engine/sessionLength';
 import { formatScore } from '../engine/scoring';
 import { formatSetScore } from '../engine/setHistory';
 import type { PlayerProgress } from '../types/game';
@@ -12,13 +13,9 @@ interface GamePanelProps {
 
 function kidRankCopy(progress: PlayerProgress): string {
   const ranks = rankProgress(progress);
-  if (!ranks.next || !ranks.gradeNeeded) {
-    return `I'm ${ranks.current.name}. I get ${ranks.questionCount} questions in a set. This is my top rank. Every class, lab, chapter, and boss stays open for me. My scores keep adding up.`;
-  }
-  const average = ranks.averageGrade
-    ? ` My average at this rank is ${ranks.averageGrade}.`
-    : ' I have not finished a set at this rank yet.';
-  return `I'm ${ranks.current.name}. I get ${ranks.questionCount} questions in a set. Next I can climb to ${ranks.next.name}, with ${ranks.next.questionCount} questions. If I clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}, I rank up. ${GRADE_BAND_COPY} I've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Every class, lab, chapter, and boss stays open for me. My scores keep adding up.`;
+  const copy = sessionRankCopy(progress, 'panel');
+  if (!ranks.next || !ranks.gradeNeeded) return copy;
+  return `${copy} ${GRADE_BAND_COPY}`;
 }
 
 export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
@@ -34,11 +31,11 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
         <h3>My rank</h3>
         <p>
           <strong>{ranks.current.name}</strong>
-          <span> • I get {ranks.questionCount} questions in a set</span>
+          <span> • I get {sessionLengthLabel(progress)} in a set</span>
         </p>
         <p className="game-panel-note">
           {ranks.next && ranks.gradeNeeded
-            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions • I need average ${ranks.gradeNeeded}`
+            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions in a short set • I need average ${ranks.gradeNeeded}`
             : 'I reached my top rank'}
         </p>
         <p className="game-panel-note">{kidRankCopy(progress)}</p>

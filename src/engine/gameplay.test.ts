@@ -133,6 +133,7 @@ describe('AstroBubby hard scoring and retakes', () => {
       difficulty: 3,
       negativeMarking: true,
       timedSets: true,
+      sessionLength: '50',
       preferencesSet: true,
     };
     const reset = resetPreferences(state);
@@ -141,6 +142,7 @@ describe('AstroBubby hard scoring and retakes', () => {
     expect(reset.difficulty).toBe(1);
     expect(reset.negativeMarking).toBe(false);
     expect(reset.timedSets).toBe(false);
+    expect(reset.sessionLength).toBe('short');
     expect(reset.modeChosen).toBe(false);
     expect(reset.focusSubjects).toEqual(['math', 'science', 'english']);
     expect(reset.overallScore.correct).toBe(1);
@@ -206,5 +208,12 @@ describe('AstroBubby hard scoring and retakes', () => {
     });
     expect(exam.deck).toHaveLength(8);
     expect(exam.deck.every((question) => ['math', 'physics', 'english'].includes(question.subject))).toBe(true);
+  });
+
+  it('can deal a 100-question set without repeating unused questions first', () => {
+    const first = pickQuestionDeck(8, 'combined', { count: 100, hardUnseen: true });
+    expect(first.deck).toHaveLength(100);
+    const keys = first.deck.map(questionKey);
+    expect(new Set(keys).size).toBe(100);
   });
 });

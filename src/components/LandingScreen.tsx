@@ -93,7 +93,7 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <li>A parent email is optional. You never need one to play.</li>
             <li>If you play as a guest, I keep your progress on this device unless you sign in to save it.</li>
             <li>I keep every class, lab, chapter, and boss open.</li>
-            <li>You start with me at Spark, with 5 questions in a set. I move you to Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Every class, lab, chapter, and boss stays open. Your scores keep adding up.</li>
+            <li>You start with me at Spark, with 15 questions in a short set. Short sets stay between 15 and 20 questions as I rank up. I can also play 50 questions, 100 questions, or keep going until you tap Stop. I move you to Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Every class, lab, chapter, and boss stays open. Your scores keep adding up.</li>
           </ul>
           <p className="landing-note">
             Want the full details? Open the{' '}
