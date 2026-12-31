@@ -15,7 +15,7 @@ import {
   REVIEW_SCORE_COPY,
   type ReportQuestion,
 } from '../engine/progressReport';
-import { gradeFromPercent } from '../engine/ranks';
+import { GRADE_MINIMUM, gradeFromPercent } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS, reviewQuestionText } from '../engine/setHistory';
 import { formatElapsed } from '../engine/setTimer';
@@ -110,7 +110,7 @@ export function AchievementsScreen({ progress, startAt, onClose, onOpenFinishedS
             </div>
             <p className="achievements-copy">
               {report.nextRankName
-                ? `Next I can reach ${report.nextRankName} after ${report.setsRequired} sets at average ${report.gradeNeeded}. I finished ${report.setsCleared} of ${report.setsRequired}${report.averageGrade ? ` • my average is ${report.averageGrade}` : ''}.`
+                ? `To reach ${report.nextRankName}, finish ${report.setsRequired} sets with an average of ${report.gradeNeeded ? GRADE_MINIMUM[report.gradeNeeded] : 90}% or better. You've finished ${report.setsCleared} of ${report.setsRequired} sets${report.averageGrade ? ` • my average is ${report.averageGrade}` : ''}.`
                 : `I reached my top rank. ${OPEN_PLAY_COPY}`}
             </p>
             <p className="achievements-copy">{REVIEW_SCORE_COPY}</p>

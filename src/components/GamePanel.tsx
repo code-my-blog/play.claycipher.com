@@ -1,6 +1,6 @@
 import { Flame, Star, Trophy } from 'lucide-react';
 import { BOSS_ROSTER } from '../engine/curriculum';
-import { GRADE_BAND_COPY, rankProgress } from '../engine/ranks';
+import { GRADE_BAND_COPY, GRADE_MINIMUM, rankProgress } from '../engine/ranks';
 import { sessionLengthLabel, sessionRankCopy } from '../engine/sessionLength';
 import { currentPlaceCopy } from '../engine/story';
 import { formatScore } from '../engine/scoring';
@@ -36,7 +36,7 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
         </p>
         <p className="game-panel-note">
           {ranks.next && ranks.gradeNeeded
-            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions in a short set • I need average ${ranks.gradeNeeded}`
+            ? `Next I climb to ${ranks.next.name} • ${ranks.next.questionCount} questions in a short set • finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better`
             : 'I reached my top rank'}
         </p>
         <p className="game-panel-note">{kidRankCopy(progress)}</p>

@@ -45,10 +45,19 @@ describe('story and characters', () => {
     expect(mapPlacesForRank('cosmos').every((place) => place.status !== 'ahead')).toBe(true);
     expect(currentPlaceCopy('spark')).toContain('Launch Pad');
     expect(mapPlacesForRank('spark')[0].status).toBe('here');
-    expect(mapOpenCopy('spark')).toContain('Comet Trail');
+    expect(mapOpenCopy('spark')).toBe(
+      "To reach Comet, finish 2 sets with an average of 90% or better. You've finished 0 of 2 sets."
+    );
+    expect(mapOpenCopy('comet', [96])).toBe(
+      "To reach Nebula, finish 3 sets with an average of 95% or better. You've finished 1 of 3 sets. Your average is 96%."
+    );
+    expect(mapOpenCopy('nebula')).toContain('To reach Galaxy, finish 3 sets with an average of 95% or better.');
+    expect(mapOpenCopy('galaxy')).toContain('To reach Cosmos, finish 4 sets with an average of 98% or better.');
     expect(mapOpenCopy('spark')).not.toContain('Every class, lab');
-    expect(mapOpenCopy('cosmos')).toContain('Cosmos Lookout');
+    expect(mapOpenCopy('cosmos')).toBe("You're at Cosmos, my top rank.");
     expect(mapOpenCopy('cosmos')).not.toContain('Every class, lab');
+    expect(mapOpenCopy('comet', [90, 92, 91])).toContain("You've finished 3 sets.");
+    expect(mapOpenCopy('comet', [90, 92, 91])).toContain('Keep the average at 95% or better.');
   });
 
   it('writes a short first-person mission and reacts to the score without board names', () => {

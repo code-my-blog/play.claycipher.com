@@ -392,7 +392,9 @@ export function App() {
         </button>
       )}
 
-      {playStarted && !progress.focusMode ? <RankMap rankId={progress.rankId} /> : null}
+      {playStarted && !progress.focusMode ? (
+        <RankMap rankId={progress.rankId} rankSetPercents={progress.rankSetPercents} />
+      ) : null}
 
       <div className={`play-layout ${panelVisible && !compactLayout ? '' : 'play-layout-single'}`}>
       <main className="container">

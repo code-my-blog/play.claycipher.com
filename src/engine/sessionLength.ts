@@ -1,5 +1,5 @@
 import type { PlayerProgress } from '../types/game';
-import { rankProgress } from './ranks';
+import { GRADE_MINIMUM, rankProgress } from './ranks';
 
 export type SessionLengthId = 'short' | '50' | '100' | 'perpetual';
 
@@ -63,7 +63,7 @@ export function sessionRankCopy(
     const average = ranks.averageGrade
       ? ` My average at this rank is ${ranks.averageGrade}.`
       : ' I have not finished a set at this rank yet.';
-    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} Next I can climb to ${ranks.next.name}. If I clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}, I rank up. I've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} My scores keep adding up.`;
+    return `I'm ${ranks.current.name}. I get ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. I've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average} My scores keep adding up.`;
   }
   if (!ranks.next || !ranks.gradeNeeded) {
     return voice === 'growth'
@@ -72,10 +72,10 @@ export function sessionRankCopy(
   }
   if (voice === 'growth') {
     const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : " You haven't cleared a set with me at this rank yet.";
-    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} Next I'll move you to ${ranks.next.name}. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Your scores keep adding up.`;
+    return `You're with me at ${ranks.current.name}. I give you ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average} Your scores keep adding up.`;
   }
   const average = ranks.averageGrade ? ` My average at this rank is ${ranks.averageGrade}.` : ' I have not finished a scored set at this rank yet.';
-  return `I am ${ranks.current.name}. I get ${length} in a set.${shortNote} Next I can reach ${ranks.next.name}. I need ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}. I have finished ${ranks.setsCleared} of ${ranks.setsRequired}.${average}`;
+  return `I am ${ranks.current.name}. I get ${length} in a set.${shortNote} To reach ${ranks.next.name}, finish ${ranks.setsRequired} sets with an average of ${GRADE_MINIMUM[ranks.gradeNeeded]}% or better. You've finished ${ranks.setsCleared} of ${ranks.setsRequired} sets.${average}`;
 }
 
 export function sessionHudLabel(progress: Pick<PlayerProgress, 'sessionLength' | 'rankId' | 'rankSetPercents'>): string {

@@ -1,5 +1,5 @@
 import { CHAPTER_MAP } from './curriculum';
-import { PLAY_RANKS, rankById, rankIndex, setPercent } from './ranks';
+import { GRADE_MINIMUM, PLAY_RANKS, averagePercent, rankById, rankIndex, setPercent } from './ranks';
 import type { CompletedSet, LabPuzzle, RankId, SubjectId } from '../types/game';
 
 export const HINT_HELPER = {
@@ -111,13 +111,32 @@ export function currentPlaceCopy(rankId: RankId | string | undefined): string {
   return `I'm with you at ${place.place}. This is my ${rank.name} place. ${place.line}`;
 }
 
-export function mapOpenCopy(rankId: RankId | string | undefined): string {
+function formatKidPercent(percent: number): string {
+  const rounded = Math.round(percent * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
+}
+
+export function mapOpenCopy(
+  rankId: RankId | string | undefined,
+  rankSetPercents: number[] = []
+): string {
   const current = rankById(rankId);
   const next = PLAY_RANKS[rankIndex(current.id) + 1];
-  if (!next) {
-    return `The map is open through ${rankPlace(current.id).place}.`;
+  if (!next || !current.advance) {
+    return `You're at ${current.name}, my top rank.`;
   }
-  return `I'll open ${rankPlace(next.id).place} when you reach ${next.name}.`;
+  const needed = current.advance.setsRequired;
+  const minPercent = GRADE_MINIMUM[current.advance.gradeNeeded];
+  const finished = rankSetPercents.length;
+  const how = `To reach ${next.name}, finish ${needed} sets with an average of ${minPercent}% or better.`;
+  if (finished >= needed) {
+    const average = averagePercent(rankSetPercents);
+    const averageNote = average === null ? '' : ` Your average is ${formatKidPercent(average)}%.`;
+    return `${how} You've finished ${finished} sets.${averageNote} Keep the average at ${minPercent}% or better.`;
+  }
+  const average = averagePercent(rankSetPercents);
+  const averageNote = average === null ? '' : ` Your average is ${formatKidPercent(average)}%.`;
+  return `${how} You've finished ${finished} of ${needed} sets.${averageNote}`;
 }
 
 export function chapterMission(chapterId: string | null | undefined, fallbackTitle?: string): { kicker: string; lines: string[] } {

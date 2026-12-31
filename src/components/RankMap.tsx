@@ -4,9 +4,10 @@ import type { RankId } from '../types/game';
 
 interface RankMapProps {
   rankId: RankId;
+  rankSetPercents?: number[];
 }
 
-export function RankMap({ rankId }: RankMapProps) {
+export function RankMap({ rankId, rankSetPercents = [] }: RankMapProps) {
   const storyOn = useStoryOn();
   if (!storyOn) return null;
   const places = mapPlacesForRank(rankId);
@@ -25,7 +26,7 @@ export function RankMap({ rankId }: RankMapProps) {
           </li>
         ))}
       </ol>
-      <p className="rank-map-note">{mapOpenCopy(rankId)}</p>
+      <p className="rank-map-note">{mapOpenCopy(rankId, rankSetPercents)}</p>
     </section>
   );
 }
