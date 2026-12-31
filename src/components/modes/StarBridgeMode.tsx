@@ -1,7 +1,8 @@
-import { Lightbulb, RotateCcw, Shield, Swords } from 'lucide-react';
+import { Lightbulb, Shield, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyForPlayLevel, nextPlayLevel } from '../../engine/promotion';
 import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
@@ -11,6 +12,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
+import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
 import { SetTimer } from '../SetTimer';
@@ -41,8 +43,11 @@ interface StarBridgeModeProps {
   negativeMarking: boolean;
   timedSets: boolean;
   questionCount: number;
+  promotionBarPercent: number;
+  playLevel: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
+  onLevelUp: () => void;
 }
 
 export function StarBridgeMode({
@@ -64,9 +69,13 @@ export function StarBridgeMode({
   negativeMarking,
   timedSets,
   questionCount,
+  promotionBarPercent,
+  playLevel,
   onDeckServed,
   onSetComplete,
+  onLevelUp,
 }: StarBridgeModeProps) {
+  const playDifficulty = difficultyForPlayLevel(difficulty, playLevel);
   const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
@@ -75,14 +84,15 @@ export function StarBridgeMode({
     adaptiveRef.current = adaptiveLevels;
     blockedRef.current = blockedKeys;
   }, [adaptiveLevels, blockedKeys]);
-  function dealDeck(sub: SubjectId | 'all') {
+  function dealDeck(sub: SubjectId | 'all', level = playLevel) {
+    const startDifficulty = difficultyForPlayLevel(difficulty, level);
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: sub === 'all' ? undefined : sub,
       count: questionCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: sub === 'all' ? focusSubjects : undefined,
-      difficulty,
+      difficulty: startDifficulty,
       adaptiveLevels,
       hardUnseen: true,
       ...trackOptions,
@@ -102,7 +112,7 @@ export function StarBridgeMode({
       seenKeys: [...seenQuestionKeys, ...scoredQuestionKeys],
       lastKey: lastQuestionKey,
       focusSubjects,
-      difficulty,
+      difficulty: playDifficulty,
       adaptiveLevels,
       hardUnseen: true,
       ...trackOptions,
@@ -146,9 +156,9 @@ export function StarBridgeMode({
 
   const availableSubjects = getSubjectsForGrade(grade);
 
-  function initBattle(nextBossIdx: number, sub: SubjectId | 'all') {
+  function initBattle(nextBossIdx: number, sub: SubjectId | 'all', level = playLevel) {
     const b = BOSS_ROSTER[nextBossIdx];
-    const fresh = dealDeck(sub);
+    const fresh = dealDeck(sub, level);
     setBossIdx(nextBossIdx);
     setSubjectFilter(sub);
     setHeroHp(100);
@@ -183,7 +193,7 @@ export function StarBridgeMode({
       seenKeys: Array.from(new Set([...blockedRef.current, ...used])),
       lastKey: lastQuestionKey,
       focusSubjects: subjectFilter === 'all' ? focusSubjects : undefined,
-      difficulty,
+      difficulty: playDifficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
       ...trackOptions,
@@ -412,14 +422,16 @@ export function StarBridgeMode({
             set={finishedSet}
             overallScore={overallScore}
             actions={
-              <>
-                <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
-                  Meet the next guardian
-                </button>
-                <button type="button" className="btn btn-accent" onClick={() => initBattle(bossIdx, subjectFilter)}>
-                  <RotateCcw size={15} /> Try me again
-                </button>
-              </>
+              <PostSetActions
+                set={finishedSet}
+                promotionBarPercent={promotionBarPercent}
+                playLevel={playLevel}
+                onMasterMore={() => initBattle(bossIdx, subjectFilter)}
+                onLevelUp={() => {
+                  onLevelUp();
+                  initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter, nextPlayLevel(playLevel));
+                }}
+              />
             }
           />
           </div>

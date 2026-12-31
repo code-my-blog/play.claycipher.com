@@ -26,7 +26,9 @@ import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
+import { normalizePromotionBar } from '../engine/promotion';
 import type { DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { PromotionBarPicker } from './PromotionBarPicker';
 
 const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
@@ -363,6 +365,17 @@ export function SetupModal({
                   Timed sets
                 </button>
               </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>When I can Level up</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
+                After a set, I show your score first. Level up appears only when this set meets your bar. Master this more always stays open. The usual bar is 80%. You can ask for 95% before you move on.
+              </div>
+              <PromotionBarPicker
+                value={normalizePromotionBar(progress.promotionBarPercent)}
+                onChange={(bar) => onUpdate({ promotionBarPercent: bar, preferencesSet: true, preferencesCleared: false })}
+              />
             </div>
 
             <div>

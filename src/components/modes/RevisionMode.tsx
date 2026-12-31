@@ -1,6 +1,7 @@
 import { BookOpen, GraduationCap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyForPlayLevel, nextPlayLevel } from '../../engine/promotion';
 import { CHAPTER_MAP, getChaptersFor, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { CONCEPTS } from '../../engine/mastery';
 import { conceptsForPool } from '../../engine/questionPools';
@@ -12,6 +13,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
+import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
 import { SetTimer } from '../SetTimer';
@@ -44,8 +46,11 @@ interface RevisionModeProps {
   negativeMarking: boolean;
   timedSets: boolean;
   questionCount: number;
+  promotionBarPercent: number;
+  playLevel: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
+  onLevelUp: () => void;
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -68,9 +73,13 @@ export function RevisionMode({
   negativeMarking,
   timedSets,
   questionCount,
+  promotionBarPercent,
+  playLevel,
   onDeckServed,
   onSetComplete,
+  onLevelUp,
 }: RevisionModeProps) {
+  const playDifficulty = difficultyForPlayLevel(difficulty, playLevel);
   const [sessionGrade, setSessionGrade] = useState<Grade>(grade);
   const [topicKind, setTopicKind] = useState<TopicKind>('concept');
   const [subject, setSubject] = useState<SubjectId>(focusSubjects[0] ?? getSubjectsForGrade(grade)[0]);
@@ -115,15 +124,16 @@ export function RevisionMode({
   const modeId: GameModeId = path === 'exam' ? 'exam' : 'revise';
   const roundCount = questionCount;
 
-  function sessionOptions(extraSeen: string[] = []) {
+  function sessionOptions(extraSeen: string[] = [], level = playLevel) {
     const seenKeys = Array.from(new Set([...blockedRef.current, ...extraSeen]));
+    const startDifficulty = difficultyForPlayLevel(difficulty, level);
     if (path === 'exam') {
       return {
         count: roundCount,
         seenKeys,
         lastKey: lastQuestionKey,
         focusSubjects: examSubjects,
-        difficulty,
+        difficulty: startDifficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
         ...trackOptions,
@@ -137,7 +147,7 @@ export function RevisionMode({
         count: roundCount,
         seenKeys,
         lastKey: lastQuestionKey,
-        difficulty,
+        difficulty: startDifficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
         ...trackOptions,
@@ -151,7 +161,7 @@ export function RevisionMode({
         count: roundCount,
         seenKeys,
         lastKey: lastQuestionKey,
-        difficulty,
+        difficulty: startDifficulty,
         adaptiveLevels: adaptiveRef.current,
         hardUnseen: true,
         ...trackOptions,
@@ -162,15 +172,15 @@ export function RevisionMode({
       count: roundCount,
       seenKeys,
       lastKey: lastQuestionKey,
-      difficulty,
+      difficulty: startDifficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
       ...trackOptions,
     };
   }
 
-  function startRound() {
-    const picked = buildTrackedQuestionDeck(sessionGrade, board, sessionOptions());
+  function startRound(level = playLevel) {
+    const picked = buildTrackedQuestionDeck(sessionGrade, board, sessionOptions([], level));
     if (picked.deck.length === 0) return;
     setDeck(picked.deck);
     setIdx(0);
@@ -232,7 +242,7 @@ export function RevisionMode({
     const followUp = buildTrackedQuestionDeck(sessionGrade, board, {
       ...sessionOptions(used),
       count: 1,
-      difficulty,
+      difficulty: playDifficulty,
     });
     if (followUp.deck[0]) {
       setDeck((prev) => {
@@ -274,9 +284,21 @@ export function RevisionMode({
             set={finishedSet}
             overallScore={overallScore}
             actions={
-              <button type="button" className="btn btn-primary" onClick={() => { setRoundDone(false); setStarted(false); setFinishedSet(null); }}>
-                Choose another set with me
-              </button>
+              <PostSetActions
+                set={finishedSet}
+                promotionBarPercent={promotionBarPercent}
+                playLevel={playLevel}
+                onMasterMore={() => startRound()}
+                onLevelUp={() => {
+                  onLevelUp();
+                  startRound(nextPlayLevel(playLevel));
+                }}
+                extra={
+                  <button type="button" className="btn" onClick={() => { setRoundDone(false); setStarted(false); setFinishedSet(null); }}>
+                    Choose another set with me
+                  </button>
+                }
+              />
             }
           />
         </div>
@@ -379,7 +401,7 @@ export function RevisionMode({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={startRound}
+            onClick={() => startRound()}
             disabled={path === 'topic' && topicKind === 'chapter' && !chapterId}
           >
             {path === 'exam' ? <GraduationCap size={16} /> : <BookOpen size={16} />}

@@ -27,6 +27,7 @@ import type {
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
+import { PostSetActions } from '../PostSetActions';
 import { SetTimer } from '../SetTimer';
 
 interface LabDeckModeProps {
@@ -38,6 +39,9 @@ interface LabDeckModeProps {
   onCompleteLab: (labId: string, subject: SubjectId, labTitle: string) => void;
   onSetComplete: (set: CompletedSet) => void;
   timedSets: boolean;
+  promotionBarPercent: number;
+  playLevel: number;
+  onLevelUp: () => void;
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -56,6 +60,9 @@ export function LabDeckMode({
   onCompleteLab,
   onSetComplete,
   timedSets,
+  promotionBarPercent,
+  playLevel,
+  onLevelUp,
 }: LabDeckModeProps) {
   // Show every lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
@@ -145,19 +152,17 @@ export function LabDeckMode({
             set={finishedSet}
             overallScore={overallScore}
             actions={
-              nextUnusedLab && nextUnusedLab.id !== activeLab.id ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => chooseLab(nextUnusedLab.id)}
-                >
-                  Next unused lab
-                </button>
-              ) : (
-                <button type="button" className="btn btn-primary" onClick={() => chooseLab(activeLab.id)}>
-                  Try this lab again
-                </button>
-              )
+              <PostSetActions
+                set={finishedSet}
+                promotionBarPercent={promotionBarPercent}
+                playLevel={playLevel}
+                onMasterMore={() => chooseLab(activeLab.id)}
+                onLevelUp={() => {
+                  onLevelUp();
+                  const nextId = nextUnusedLab && nextUnusedLab.id !== activeLab.id ? nextUnusedLab.id : activeLab.id;
+                  chooseLab(nextId);
+                }}
+              />
             }
           />
         ) : (

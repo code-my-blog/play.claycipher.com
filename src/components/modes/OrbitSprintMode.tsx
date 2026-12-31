@@ -2,6 +2,7 @@ import { ArrowRight, Flame, Lightbulb, Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
+import { difficultyForPlayLevel, nextPlayLevel } from '../../engine/promotion';
 import { getChaptersFor, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
@@ -11,6 +12,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
+import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
 import { SetTimer } from '../SetTimer';
@@ -42,8 +44,11 @@ interface OrbitSprintModeProps {
   negativeMarking: boolean;
   timedSets: boolean;
   questionCount: number;
+  promotionBarPercent: number;
+  playLevel: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
+  onLevelUp: () => void;
 }
 
 export function OrbitSprintMode({
@@ -66,9 +71,13 @@ export function OrbitSprintMode({
   negativeMarking,
   timedSets,
   questionCount,
+  promotionBarPercent,
+  playLevel,
   onDeckServed,
   onSetComplete,
+  onLevelUp,
 }: OrbitSprintModeProps) {
+  const playDifficulty = difficultyForPlayLevel(difficulty, playLevel);
   const chapters = useMemo(() => getChaptersFor(grade, board, curriculumTracks), [grade, board, curriculumTracks]);
   const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
@@ -87,7 +96,7 @@ export function OrbitSprintMode({
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects,
-      difficulty,
+      difficulty: playDifficulty,
       adaptiveLevels,
       hardUnseen: true,
       ...trackOptions,
@@ -115,7 +124,7 @@ export function OrbitSprintMode({
         seenKeys: blockedKeys,
         lastKey: lastQuestionKey,
         focusSubjects,
-        difficulty,
+        difficulty: playDifficulty,
         adaptiveLevels,
         hardUnseen: true,
         ...trackOptions,
@@ -138,8 +147,9 @@ export function OrbitSprintMode({
 
   const activeChapter = chapters.find((c) => c.id === activeChapterId) ?? null;
 
-  function startRound(chapterId: string | null) {
+  function startRound(chapterId: string | null, level = playLevel) {
     const ch = chapters.find((c) => c.id === chapterId);
+    const startDifficulty = difficultyForPlayLevel(difficulty, level);
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: ch?.subject,
       chapterId: ch?.id,
@@ -147,7 +157,7 @@ export function OrbitSprintMode({
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: chapterId ? undefined : focusSubjects,
-      difficulty,
+      difficulty: startDifficulty,
       adaptiveLevels,
       hardUnseen: true,
       ...trackOptions,
@@ -211,7 +221,7 @@ export function OrbitSprintMode({
       seenKeys: Array.from(new Set([...blockedRef.current, ...extraSeen])),
       lastKey: lastQuestionKey,
       focusSubjects: activeChapterId ? undefined : focusSubjects,
-      difficulty,
+      difficulty: playDifficulty,
       adaptiveLevels: adaptiveRef.current,
       hardUnseen: true,
       ...trackOptions,
@@ -313,14 +323,21 @@ export function OrbitSprintMode({
                 set={finishedSet}
                 overallScore={overallScore}
                 actions={
-                  <>
-                    <button type="button" className="btn btn-primary" onClick={() => startRound(activeChapterId)}>
-                      Play a fresh round with me
-                    </button>
-                    <button type="button" className="btn btn-accent" onClick={() => startRound(null)}>
-                      <Shuffle size={16} /> Random Mix
-                    </button>
-                  </>
+                  <PostSetActions
+                    set={finishedSet}
+                    promotionBarPercent={promotionBarPercent}
+                    playLevel={playLevel}
+                    onMasterMore={() => startRound(activeChapterId)}
+                    onLevelUp={() => {
+                      onLevelUp();
+                      startRound(activeChapterId, nextPlayLevel(playLevel));
+                    }}
+                    extra={
+                      <button type="button" className="btn" onClick={() => startRound(null)}>
+                        <Shuffle size={16} /> Random Mix
+                      </button>
+                    }
+                  />
                 }
               />
             ) : currentQ ? (

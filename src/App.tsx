@@ -40,6 +40,7 @@ import {
   saveProgress,
 } from './engine/storage';
 import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
+import { nextPlayLevel, normalizePlayLevel, normalizePromotionBar } from './engine/promotion';
 import { appendCompletedSet } from './engine/setHistory';
 import { prepareReadyPool } from './engine/readyPool';
 import { archivePath, readArchiveRoute, type ArchiveRoute } from './engine/archiveRoute';
@@ -293,6 +294,10 @@ export function App() {
     setProgress((prev) => applyRankFromSet(appendCompletedSet(prev, set), set));
   }
 
+  function handleLevelUp() {
+    setProgress((prev) => ({ ...prev, playLevel: nextPlayLevel(prev.playLevel) }));
+  }
+
   const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
   const playStarted = progress.landingSeen && progress.preferencesSet && progress.modeChosen;
 
@@ -313,8 +318,11 @@ export function App() {
     negativeMarking: progress.negativeMarking,
     timedSets: progress.timedSets,
     questionCount: rankProgress(progress).questionCount,
+    promotionBarPercent: normalizePromotionBar(progress.promotionBarPercent),
+    playLevel: normalizePlayLevel(progress.playLevel),
     onDeckServed: handleDeckServed,
     onSetComplete: handleSetComplete,
+    onLevelUp: handleLevelUp,
   };
 
   return (
@@ -373,6 +381,9 @@ export function App() {
             onCompleteLab={handleCompleteLab}
             onSetComplete={handleSetComplete}
             timedSets={progress.timedSets}
+            promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
+            playLevel={normalizePlayLevel(progress.playLevel)}
+            onLevelUp={handleLevelUp}
           />
         )}
 
@@ -398,8 +409,11 @@ export function App() {
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
             questionCount={rankProgress(progress).questionCount}
+            promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
+            playLevel={normalizePlayLevel(progress.playLevel)}
             onDeckServed={handleDeckServed}
             onSetComplete={handleSetComplete}
+            onLevelUp={handleLevelUp}
           />
         )}
 
@@ -424,8 +438,11 @@ export function App() {
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
             questionCount={rankProgress(progress).questionCount}
+            promotionBarPercent={normalizePromotionBar(progress.promotionBarPercent)}
+            playLevel={normalizePlayLevel(progress.playLevel)}
             onDeckServed={handleDeckServed}
             onSetComplete={handleSetComplete}
+            onLevelUp={handleLevelUp}
           />
         )}
 

@@ -2,7 +2,9 @@ import { Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ART } from '../assets/art';
 import { getSubjectsForGrade, SUBJECT_META } from '../engine/curriculum';
+import { DEFAULT_PROMOTION_BAR, normalizePromotionBar } from '../engine/promotion';
 import type { DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { PromotionBarPicker } from './PromotionBarPicker';
 
 interface PreferenceScreenProps {
   progress: PlayerProgress;
@@ -21,6 +23,9 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
   const [difficulty, setDifficulty] = useState<DifficultyId>(progress.difficulty);
   const [negativeMarking, setNegativeMarking] = useState(Boolean(progress.negativeMarking));
   const [timedSets, setTimedSets] = useState(Boolean(progress.timedSets));
+  const [promotionBarPercent, setPromotionBarPercent] = useState(
+    normalizePromotionBar(progress.promotionBarPercent ?? DEFAULT_PROMOTION_BAR)
+  );
   const [focusSubjects, setFocusSubjects] = useState<SubjectId[]>(
     progress.focusSubjects.length > 0 ? progress.focusSubjects : getSubjectsForGrade(progress.grade)
   );
@@ -53,6 +58,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
       focusSubjects,
       negativeMarking,
       timedSets,
+      promotionBarPercent,
       adaptiveLevels: {},
       preferencesSet: true,
       preferencesCleared: false,
@@ -199,6 +205,14 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
               Timed sets
             </button>
           </div>
+        </section>
+
+        <section className="preference-block">
+          <h2>When I can Level up</h2>
+          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
+            After a set, I show your score first. If this set meets your bar, I offer Level up. Master this more always stays open, and I keep every class, lab, chapter, and boss open either way. The usual bar is 80%. You can set a higher standard, like 95%.
+          </p>
+          <PromotionBarPicker value={promotionBarPercent} onChange={setPromotionBarPercent} />
         </section>
 
         <button type="button" className="btn btn-primary preference-start" onClick={handleStart}>
