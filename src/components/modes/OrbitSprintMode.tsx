@@ -12,6 +12,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
+import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
@@ -358,6 +359,8 @@ export function OrbitSprintMode({
                   />
                 }
               />
+            ) : deck.length === 0 ? (
+              <TrackNotReady />
             ) : currentQ ? (
               <div>
                 {/* Progress & Combo Bar */}

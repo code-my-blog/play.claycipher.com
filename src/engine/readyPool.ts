@@ -1,5 +1,5 @@
 import type { CompletedSet, CurriculumTrackId, DifficultyId, PlayerProgress, SubjectId } from '../types/game';
-import { resolveCurriculumSelection } from './curriculumSelection';
+import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
 import {
   FAR_ALONG_ANSWERED,
   FAR_ALONG_READY_SIZE,
@@ -107,7 +107,7 @@ function queriesForProgress(progress: PlayerProgress): PoolQuery[] {
   const selection = resolveCurriculumSelection(progress);
   const difficulty = clampDifficulty(progress.difficulty);
   const queries: PoolQuery[] = [];
-  for (const track of selection.tracks) {
+  for (const track of playableTracks(selection.tracks)) {
     for (const subject of subjectsForReady(progress)) {
       const concepts = conceptsForPool(subject, progress.grade);
       const conceptId = concepts[0] ?? defaultConceptId(subject, progress.grade);

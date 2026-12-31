@@ -1,6 +1,7 @@
 import type { BoardTrack, CurriculumMode, CurriculumTrackId, DifficultyId, Grade, QuizQuestion, SubjectId } from '../types/game';
 import { targetDifficultyForQuestion, type AdaptiveMap } from './adaptive';
 import {
+  playableTracks,
   questionMatchesTracks,
   resolveCurriculumSelection,
   selectionFromBoard,
@@ -131,7 +132,10 @@ export function pickQuestionDeck(
   const count = options.count ?? 15;
   const seen = new Set(options.seenKeys ?? []);
   const lastKey = options.lastKey ?? null;
-  const tracks = resolvePickTracks(board, options);
+  const tracks = playableTracks(resolvePickTracks(board, options));
+  if (tracks.length === 0) {
+    return { deck: [], seenKeys: [...seen], lastKey };
+  }
   const concept = options.conceptId ? CONCEPTS.find((item) => item.id === options.conceptId) : undefined;
   const matchesConcept = (question: QuizQuestion) =>
     !options.conceptId || questionMatchesConcept(question, options.conceptId);

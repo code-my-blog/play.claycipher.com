@@ -2,7 +2,28 @@ export type Grade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export type AgeTier = 'junior' | 'explorer' | 'scholar';
 
-export type CurriculumTrackId = 'cbse' | 'icse' | 'telangana' | 'japan' | 'china' | 'singapore';
+export type CurriculumTrackId =
+  | 'cbse'
+  | 'icse'
+  | 'telangana'
+  | 'usa'
+  | 'uk'
+  | 'japan'
+  | 'china'
+  | 'singapore'
+  | 'eamcet'
+  | 'jee-main'
+  | 'jee-advanced'
+  | 'neet'
+  | 'sat'
+  | 'act'
+  | 'ap'
+  | 'gcse'
+  | 'a-level'
+  | 'psle'
+  | 'o-level'
+  | 'gaokao'
+  | 'japan-common-test';
 
 export type CurriculumMode = 'all-india' | 'mix-all' | 'custom';
 

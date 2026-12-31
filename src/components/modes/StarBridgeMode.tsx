@@ -12,6 +12,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
+import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
@@ -314,6 +315,10 @@ export function StarBridgeMode({
       setBattleLog(`I blocked that! I'm still here. Try me again. Tip: ${currentQ.hint}`);
       window.setTimeout(() => advanceAfterHit(), 1400);
     }
+  }
+
+  if (deck.length === 0 || !currentQ) {
+    return <TrackNotReady />;
   }
 
   return (

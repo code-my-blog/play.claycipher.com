@@ -197,6 +197,36 @@ describe('shared generated question bank and mixed curriculum tracks', () => {
     });
   });
 
+  it('does not serve Indian questions for a USA-only pick, and keeps India questions when USA and India are both selected', () => {
+    const usaOnly = pickQuestionDeck(4, 'combined', {
+      count: 6,
+      curriculumMode: 'custom',
+      curriculumTracks: ['usa'],
+      hardUnseen: true,
+    }).deck;
+    expect(usaOnly).toHaveLength(0);
+
+    const mixed = pickQuestionDeck(4, 'combined', {
+      count: 6,
+      curriculumMode: 'custom',
+      curriculumTracks: ['usa', 'cbse', 'icse', 'telangana'],
+      hardUnseen: true,
+    }).deck;
+    expect(mixed.length).toBe(6);
+    expect(mixed.every((question) => question.boards.every((board) => board === 'cbse' || board === 'icse' || board === 'telangana'))).toBe(true);
+    expect(mixed.some((question) => question.boards.includes('usa'))).toBe(false);
+  });
+
+  it('saves USA and India together for a guest and restores that pick after reload', () => {
+    const saved = updateCurriculumSelection(createDefaultProgress(), 'custom', ['usa', 'cbse', 'icse', 'telangana']);
+    expect(saved.curriculumMode).toBe('custom');
+    expect(saved.curriculumTracks).toEqual(['usa', 'cbse', 'icse', 'telangana']);
+    window.localStorage.setItem('astrobubby_player_v1', JSON.stringify(saved));
+    const loaded = loadProgress();
+    expect(loaded.curriculumMode).toBe('custom');
+    expect(loaded.curriculumTracks).toEqual(['usa', 'cbse', 'icse', 'telangana']);
+  });
+
   it('updates saved curriculum fields when settings choose mix-all', () => {
     const next = updateCurriculumSelection(createDefaultProgress(), 'mix-all');
     expect(next.curriculumMode).toBe('mix-all');

@@ -391,6 +391,7 @@ export function App() {
             questionCount={sessionQuestionCount}
             perpetual={perpetualSession}
             seenLabIds={progress.completedLabs}
+            curriculumTracks={progress.curriculumTracks}
           />
         )}
 

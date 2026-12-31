@@ -1,8 +1,37 @@
 import type { BoardTrack, CurriculumMode, CurriculumTrackId, PlayerProgress, QuizQuestion } from '../types/game';
 
-export const CURRICULUM_TRACK_IDS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'];
-export const ALL_INDIA_TRACKS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana'];
-export const MIX_ALL_TRACKS: CurriculumTrackId[] = [...CURRICULUM_TRACK_IDS];
+export const INDIAN_SCHOOL_TRACKS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana'];
+export const SCHOOL_TRACK_IDS: CurriculumTrackId[] = [
+  'cbse',
+  'icse',
+  'telangana',
+  'usa',
+  'uk',
+  'japan',
+  'china',
+  'singapore',
+];
+export const EXAM_TRACK_IDS: CurriculumTrackId[] = [
+  'eamcet',
+  'jee-main',
+  'jee-advanced',
+  'neet',
+  'sat',
+  'act',
+  'ap',
+  'gcse',
+  'a-level',
+  'psle',
+  'o-level',
+  'gaokao',
+  'japan-common-test',
+];
+export const CURRICULUM_TRACK_IDS: CurriculumTrackId[] = [...SCHOOL_TRACK_IDS, ...EXAM_TRACK_IDS];
+export const ALL_INDIA_TRACKS: CurriculumTrackId[] = [...INDIAN_SCHOOL_TRACKS];
+export const MIX_ALL_TRACKS: CurriculumTrackId[] = [...SCHOOL_TRACK_IDS];
+
+/** Tracks that already have questions tagged for that track. */
+export const TRACKS_WITH_QUESTIONS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'];
 
 export interface CurriculumSelection {
   mode: CurriculumMode;
@@ -101,3 +130,14 @@ export function isIndianTrack(track: CurriculumTrackId): boolean {
   return track === 'cbse' || track === 'icse' || track === 'telangana';
 }
 
+export function trackHasQuestions(track: CurriculumTrackId): boolean {
+  return TRACKS_WITH_QUESTIONS.includes(track);
+}
+
+export function playableTracks(tracks: readonly CurriculumTrackId[]): CurriculumTrackId[] {
+  return tracks.filter((track) => trackHasQuestions(track));
+}
+
+export function notReadyTracks(tracks: readonly CurriculumTrackId[]): CurriculumTrackId[] {
+  return tracks.filter((track) => !trackHasQuestions(track));
+}

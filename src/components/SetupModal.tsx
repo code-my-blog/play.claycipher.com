@@ -8,18 +8,12 @@ import {
   type CloudUser,
 } from '../engine/cloudSync';
 import {
-  ALL_CURRICULUM_TRACKS,
-  CURRICULUM_TRACK_IDS,
-  INDIAN_CURRICULUM_TRACKS,
-  MIX_LABELS,
   SUBJECT_META,
-  TRACK_LABELS,
   curriculumSelectionPatch,
-  isAllIndiaMix,
-  isMixAllTracks,
   tracksFromProgress,
   type CurriculumTrackId,
 } from '../engine/curriculum';
+import { CurriculumPicker } from './CurriculumPicker';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
 import { PLAY_RANKS, rankProgress } from '../engine/ranks';
 import { SESSION_LENGTH_OPTIONS, normalizeSessionLength, sessionRankCopy } from '../engine/sessionLength';
@@ -58,11 +52,6 @@ interface SetupModalProps {
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-// PlayerProgress.curriculumTracks is not on this worktree's types yet.
-// Needed after type integration:
-//   PlayerProgress.curriculumTracks?: Array<'cbse'|'icse'|'telangana'|'japan'|'china'|'singapore'>
-// BoardTrack can stay legacy ('combined'|'cbse'|'icse'|'telangana') because old saves keep progress.board.
-// japan/china/singapore live on curriculumTracks until BoardTrack grows.
 const DIFFICULTIES: { id: DifficultyId; label: string }[] = [
   { id: 1, label: 'Easy' },
   { id: 2, label: 'Medium' },
@@ -108,13 +97,11 @@ export function SetupModal({
   const selectedTracks = tracksFromProgress(progress);
 
   function saveCurriculumTracks(tracks: CurriculumTrackId[]) {
-    onUpdate(curriculumSelectionPatch(tracks));
-  }
-
-  function toggleCurriculumTrack(track: CurriculumTrackId) {
-    const active = selectedTracks.includes(track);
-    const next = active ? selectedTracks.filter((item) => item !== track) : [...selectedTracks, track];
-    saveCurriculumTracks(next.length > 0 ? next : selectedTracks);
+    onUpdate({
+      ...curriculumSelectionPatch(tracks),
+      readyQuestionIds: [],
+      readyPoolCursor: 0,
+    });
   }
 
   const encodedSaveCode = btoa(
@@ -485,41 +472,7 @@ export function SetupModal({
               </div>
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
-                Pick chapter tracks. I keep these names in settings. You can mix tracks or pick more than one, and every class stays open.
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
-                <button
-                  type="button"
-                  className={`lab-pick-card ${isAllIndiaMix(selectedTracks) ? 'active' : ''}`}
-                  onClick={() => saveCurriculumTracks([...INDIAN_CURRICULUM_TRACKS])}
-                >
-                  <div style={{ fontWeight: 800, fontSize: '15px' }}>{MIX_LABELS.allIndia.name}</div>
-                  <div style={{ fontSize: '13px', opacity: 0.8 }}>{MIX_LABELS.allIndia.detail}</div>
-                </button>
-                <button
-                  type="button"
-                  className={`lab-pick-card ${isMixAllTracks(selectedTracks) ? 'active' : ''}`}
-                  onClick={() => saveCurriculumTracks([...ALL_CURRICULUM_TRACKS])}
-                >
-                  <div style={{ fontWeight: 800, fontSize: '15px' }}>{MIX_LABELS.mixAll.name}</div>
-                  <div style={{ fontSize: '13px', opacity: 0.8 }}>{MIX_LABELS.mixAll.detail}</div>
-                </button>
-              </div>
-              <div className="preference-chip-row">
-                {CURRICULUM_TRACK_IDS.map((track) => (
-                  <button
-                    key={track}
-                    type="button"
-                    className={`subject-chip ${selectedTracks.includes(track) ? 'active' : ''}`}
-                    onClick={() => toggleCurriculumTrack(track)}
-                  >
-                    {TRACK_LABELS[track].name}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <CurriculumPicker tracks={selectedTracks} onChange={saveCurriculumTracks} />
 
             <div className="settings-confirm-card">
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>

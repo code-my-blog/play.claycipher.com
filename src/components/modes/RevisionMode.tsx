@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { difficultyLabel, type AdaptiveMap } from '../../engine/adaptive';
 import { difficultyForPlayLevel, nextPlayLevel } from '../../engine/promotion';
 import { CHAPTER_MAP, getChaptersFor, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
+import { playableTracks } from '../../engine/curriculumSelection';
 import { CONCEPTS } from '../../engine/mastery';
 import { conceptsForPool } from '../../engine/questionPools';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
@@ -13,6 +14,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
+import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { PostSetActions } from '../PostSetActions';
 import { HintNudge } from '../HintNudge';
@@ -185,7 +187,18 @@ export function RevisionMode({
 
   function startRound(level = playLevel) {
     const picked = buildTrackedQuestionDeck(sessionGrade, board, sessionOptions([], level));
-    if (picked.deck.length === 0) return;
+    if (picked.deck.length === 0) {
+      setDeck([]);
+      setIdx(0);
+      setSelectedOpt(null);
+      setShowHint(false);
+      setRoundDone(false);
+      setPracticeOnly(false);
+      reviewRef.current = [];
+      setFinishedSet(null);
+      setStarted(true);
+      return;
+    }
     setDeck(picked.deck);
     setIdx(0);
     setSelectedOpt(null);
@@ -430,6 +443,8 @@ export function RevisionMode({
   }
 
   if (!currentQ) {
+    const selectedTracks = curriculumTracks ?? [];
+    if (selectedTracks.length > 0 && playableTracks(selectedTracks).length === 0) return <TrackNotReady />;
     return (
       <section className="game-card" aria-label="Revision needs another topic">
         <div className="game-card-body">

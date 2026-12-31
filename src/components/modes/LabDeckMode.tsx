@@ -17,6 +17,7 @@ import { sessionProgressLabel } from '../../engine/sessionLength';
 import type {
   ChemLabPuzzle,
   CompletedSet,
+  CurriculumTrackId,
   ForceLabPuzzle,
   Grade,
   LabPuzzle,
@@ -31,6 +32,7 @@ import { HintNudge } from '../HintNudge';
 import { PostSetActions } from '../PostSetActions';
 import { SessionStopBar } from '../SessionStopBar';
 import { SetTimer } from '../SetTimer';
+import { TrackNotReady } from '../TrackNotReady';
 
 interface LabDeckModeProps {
   grade: Grade;
@@ -47,6 +49,7 @@ interface LabDeckModeProps {
   questionCount: number;
   perpetual: boolean;
   seenLabIds: string[];
+  curriculumTracks?: CurriculumTrackId[];
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -71,10 +74,15 @@ export function LabDeckMode({
   questionCount,
   perpetual,
   seenLabIds,
+  curriculumTracks,
 }: LabDeckModeProps) {
-  // Show every lab open anytime, ordering preferred subjects and current class first
+  // Show every matching lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
-    return [...labsForGrade(grade)].sort((a, b) => {
+    const selected = curriculumTracks?.length ? curriculumTracks : null;
+    const matching = selected
+      ? labsForGrade(grade).filter((lab) => lab.boards.some((track) => selected.includes(track)))
+      : [...labsForGrade(grade)];
+    return matching.sort((a, b) => {
       const aDone = completedLabs.includes(a.id) ? 1 : 0;
       const bDone = completedLabs.includes(b.id) ? 1 : 0;
       if (aDone !== bDone) return aDone - bDone;
@@ -82,16 +90,16 @@ export function LabDeckMode({
       const bFocus = focusSubjects.includes(LAB_KIND_LABELS[b.kind].subject) ? 0 : 1;
       return aFocus - bFocus;
     });
-  }, [grade, focusSubjects, completedLabs]);
+  }, [grade, focusSubjects, completedLabs, curriculumTracks]);
 
-  function pickLab(exclude: string[], preferUnseen: boolean): LabPuzzle {
+  function pickLab(exclude: string[], preferUnseen: boolean): LabPuzzle | undefined {
     const unusedSession = orderedLabs.filter((lab) => !exclude.includes(lab.id));
     const unusedEver = unusedSession.filter((lab) => !seenLabIds.includes(lab.id) && !completedLabs.includes(lab.id));
     const pool = preferUnseen && unusedEver.length > 0 ? unusedEver : unusedSession.length > 0 ? unusedSession : orderedLabs;
     return pool[0] ?? orderedLabs[0];
   }
 
-  const [selectedId, setSelectedId] = useState<string>(() => pickLab([], true).id);
+  const [selectedId, setSelectedId] = useState<string>(() => pickLab([], true)?.id ?? '');
   const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
   const [labSolved, setLabSolved] = useState(false);
   const [labsDone, setLabsDone] = useState(0);
@@ -100,12 +108,12 @@ export function LabDeckMode({
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('lab-start');
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
-  const sessionKey = `${grade}:${questionCount}:${perpetual ? 'p' : 'f'}:${focusSubjects.join(',')}`;
+  const sessionKey = `${grade}:${questionCount}:${perpetual ? 'p' : 'f'}:${focusSubjects.join(',')}:${(curriculumTracks ?? []).join(',')}`;
   const [loadedSessionKey, setLoadedSessionKey] = useState(sessionKey);
 
   if (loadedSessionKey !== sessionKey) {
     setLoadedSessionKey(sessionKey);
-    setSelectedId(pickLab([], true).id);
+    setSelectedId(pickLab([], true)?.id ?? '');
     setFinishedSet(null);
     setLabSolved(false);
     setLabsDone(0);
@@ -120,7 +128,7 @@ export function LabDeckMode({
   function startFreshSession() {
     sessionSeenRef.current = [];
     reviewRef.current = [];
-    setSelectedId(pickLab([], true).id);
+    setSelectedId(pickLab([], true)?.id ?? '');
     setFinishedSet(null);
     setLabSolved(false);
     setLabsDone(0);
@@ -169,6 +177,7 @@ export function LabDeckMode({
       return;
     }
     const next = pickLab(sessionSeenRef.current, true);
+    if (!next) return;
     setSelectedId(next.id);
     setLabSolved(false);
   }
@@ -176,6 +185,10 @@ export function LabDeckMode({
   function handleStop() {
     if (finishedSet) return;
     finishSession();
+  }
+
+  if (!activeLab) {
+    return <TrackNotReady />;
   }
 
   return (
