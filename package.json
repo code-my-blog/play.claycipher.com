@@ -12,7 +12,9 @@
     "mobile:sync": "npm run build && npx cap sync"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
     "@neondatabase/serverless": "^1.2.2",
     "katex": "^0.19.4",
     "lucide-react": "^1.96.0",
@@ -20,7 +22,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.7.2",
+    "@capacitor/cli": "^9.2.1",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

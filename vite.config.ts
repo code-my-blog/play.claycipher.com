@@ -7,6 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      filename: 'sw.js',
       includeAssets: ['icon.svg', 'og-card.jpg', 'privacy.html'],
       manifest: {
         name: 'AstroBubby',

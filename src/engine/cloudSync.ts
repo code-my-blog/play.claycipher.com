@@ -87,6 +87,24 @@ export async function logoutCloudAccount(): Promise<void> {
   }
 }
 
+export async function deleteCloudAccount(
+  password: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/auth', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', password }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.error || 'Could not delete account.' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Network error reaching Save Progress server.' };
+  }
+}
+
 export async function syncProgressToCloud(progress: PlayerProgress): Promise<boolean> {
   try {
     const res = await fetch('/api/progress', {

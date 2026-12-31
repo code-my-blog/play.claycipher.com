@@ -12,6 +12,22 @@ dist
 dist-ssr
 *.local
 
+# Native build outputs (keep Capacitor project sources)
+android/.gradle
+android/app/build
+android/build
+android/captures
+android/local.properties
+ios/App/Pods
+ios/App/App/public
+ios/DerivedData
+*.apk
+*.aab
+*.ipa
+*.xcarchive
+native-artifacts/
+astrobubby-plans-and-artifacts.zip
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

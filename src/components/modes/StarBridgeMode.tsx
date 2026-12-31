@@ -1,5 +1,5 @@
 import { Lightbulb, RotateCcw, Shield, Swords, Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ART } from '../../assets/art';
 import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { buildQuestionDeck } from '../../engine/questionBank';
@@ -21,19 +21,36 @@ export function StarBridgeMode({
   onAnswer,
   onBossDefeated,
 }: StarBridgeModeProps) {
+  const battleKey = `${grade}:${board}`;
   const [bossIdx, setBossIdx] = useState(0);
-  const boss = BOSS_ROSTER[bossIdx];
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
 
   const [heroHp, setHeroHp] = useState(100);
-  const [bossHp, setBossHp] = useState(boss.maxHp);
-  const [deck, setDeck] = useState<QuizQuestion[]>([]);
+  const [bossHp, setBossHp] = useState(BOSS_ROSTER[0].maxHp);
+  const [deck, setDeck] = useState<QuizQuestion[]>(() => buildQuestionDeck(grade, board, { count: 10 }));
   const [qIdx, setQIdx] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [beamKey, setBeamKey] = useState(0);
   const [heroShake, setHeroShake] = useState(false);
   const [bossShake, setBossShake] = useState(false);
-  const [battleLog, setBattleLog] = useState(boss.taunt);
+  const [battleLog, setBattleLog] = useState(BOSS_ROSTER[0].taunt);
+  const [loadedBattleKey, setLoadedBattleKey] = useState(battleKey);
+
+  const activeBossIdx = loadedBattleKey !== battleKey ? 0 : bossIdx;
+  const boss = BOSS_ROSTER[activeBossIdx];
+
+  if (loadedBattleKey !== battleKey) {
+    setLoadedBattleKey(battleKey);
+    setBossIdx(0);
+    setSubjectFilter('all');
+    setHeroHp(100);
+    setBossHp(BOSS_ROSTER[0].maxHp);
+    setDeck(buildQuestionDeck(grade, board, { count: 10 }));
+    setQIdx(0);
+    setShowHint(false);
+    setBeamKey(0);
+    setBattleLog(BOSS_ROSTER[0].taunt);
+  }
 
   const availableSubjects = getSubjectsForGrade(grade);
 
@@ -52,11 +69,6 @@ export function StarBridgeMode({
     setShowHint(false);
     setBattleLog(b.taunt);
   }
-
-  useEffect(() => {
-    initBattle(bossIdx, 'all');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grade, board]);
 
   const currentQ = deck[qIdx % Math.max(1, deck.length)];
   const isVictory = bossHp <= 0;

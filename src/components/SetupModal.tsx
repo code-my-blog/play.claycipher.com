@@ -1,6 +1,12 @@
 import { Check, Cloud, CloudOff, Copy, LogOut, RotateCcw, Upload, X } from 'lucide-react';
 import { useState } from 'react';
-import { loginCloudAccount, logoutCloudAccount, registerCloudAccount, type CloudUser } from '../engine/cloudSync';
+import {
+  deleteCloudAccount,
+  loginCloudAccount,
+  logoutCloudAccount,
+  registerCloudAccount,
+  type CloudUser,
+} from '../engine/cloudSync';
 import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
 import { getLevelFromXp } from '../engine/storage';
 import type { BoardTrack, Grade, PlayerProgress, SubjectId } from '../types/game';
@@ -39,6 +45,8 @@ export function SetupModal({
   const [parentEmail, setParentEmail] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const [restoreCode, setRestoreCode] = useState('');
   const [restoreMsg, setRestoreMsg] = useState('');
@@ -105,7 +113,28 @@ export function SetupModal({
   async function handleLogout() {
     await logoutCloudAccount();
     onCloudAuthChange(null, null);
+    setConfirmDelete(false);
+    setDeletePassword('');
     setAuthMsg({ kind: 'ok', text: 'Signed out. You can still play freely as a guest!' });
+  }
+
+  async function handleDeleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthMsg(null);
+    const res = await deleteCloudAccount(deletePassword);
+    setAuthBusy(false);
+    if (!res.ok) {
+      setAuthMsg({ kind: 'err', text: res.error || 'Could not delete account.' });
+      return;
+    }
+    onCloudAuthChange(null, null);
+    setConfirmDelete(false);
+    setDeletePassword('');
+    setAuthMsg({
+      kind: 'ok',
+      text: 'Account deleted. Your progress on this device is still here, and you can keep playing as a guest.',
+    });
   }
 
   async function handleCopyCode() {
@@ -232,8 +261,52 @@ export function SetupModal({
                 </div>
 
                 {cloudUser ? (
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#15803d' }}>
-                    Signed in as <strong>@{cloudUser.username}</strong> — stars, XP, and completed levels sync automatically.
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#15803d' }}>
+                      Signed in as <strong>@{cloudUser.username}</strong> — stars, XP, and completed levels sync automatically.
+                    </div>
+                    {!confirmDelete ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-coral"
+                        onClick={() => {
+                          setConfirmDelete(true);
+                          setAuthMsg(null);
+                        }}
+                      >
+                        Delete Account
+                      </button>
+                    ) : (
+                      <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+                          Delete the cloud account @{cloudUser.username}? Progress saved on this device stays, and guest play still works.
+                        </div>
+                        <input
+                          type="password"
+                          required
+                          value={deletePassword}
+                          onChange={(e) => setDeletePassword(e.target.value)}
+                          placeholder="Password to confirm deletion"
+                          minLength={6}
+                          style={{ padding: '9px 12px', borderRadius: 10, border: '2px solid var(--border-ink)', fontWeight: 700 }}
+                        />
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <button type="submit" className="btn btn-sm btn-coral" disabled={authBusy}>
+                            {authBusy ? 'Deleting...' : 'Delete Account Forever'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setConfirmDelete(false);
+                              setDeletePassword('');
+                            }}
+                          >
+                            Keep Account
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
                 ) : (
                   <form onSubmit={handleCloudSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

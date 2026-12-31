@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
+  applyAuthRateLimit,
+  canSignSessions,
   clearSessionCookie,
   createSessionToken,
   hashPassword,
@@ -12,8 +14,12 @@ import { ensureSchema, getSql, isDbConfigured } from './_db.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_-]{3,24}$/;
 
+function isAuthReady(): boolean {
+  return isDbConfigured() && canSignSessions();
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!isDbConfigured()) {
+  if (!isAuthReady()) {
     return res.status(200).json({
       configured: false,
       user: null,
@@ -50,6 +56,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'logout') {
       clearSessionCookie(res);
       return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'register' || action === 'login' || action === 'delete') {
+      if (!applyAuthRateLimit(req, res)) return;
+    }
+
+    if (action === 'delete') {
+      const session = parseSessionFromReq(req);
+      if (!session) {
+        return res.status(401).json({ error: 'Not signed in' });
+      }
+      const password = String(body.password || '');
+      const rows = await sql`
+        SELECT id, password_hash
+        FROM explorer_accounts
+        WHERE id = ${session.id}
+        LIMIT 1
+      `;
+      const acct = rows[0];
+      if (!acct || !verifyPassword(password, String(acct.password_hash))) {
+        return res.status(401).json({ error: 'Enter your password to delete this account.' });
+      }
+
+      await sql`DELETE FROM explorer_accounts WHERE id = ${session.id}`;
+      clearSessionCookie(res);
+      return res.status(200).json({ ok: true, configured: true, user: null, progress: null });
     }
 
     const username = String(body.username || '').trim();

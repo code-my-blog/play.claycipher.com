@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { parseSessionFromReq } from './_auth.js';
+import { canSignSessions, parseSessionFromReq } from './_auth.js';
 import { ensureSchema, getSql, isDbConfigured } from './_db.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!isDbConfigured()) {
+  if (!isDbConfigured() || !canSignSessions()) {
     return res.status(200).json({ configured: false, saved: false });
   }
 

@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2, Flame, Lightbulb, Shuffle, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ART } from '../../assets/art';
 import { getChaptersFor, SUBJECT_META } from '../../engine/curriculum';
 import { buildQuestionDeck } from '../../engine/questionBank';
@@ -22,15 +22,29 @@ export function OrbitSprintMode({
   onChapterComplete,
 }: OrbitSprintModeProps) {
   const chapters = useMemo(() => getChaptersFor(grade, board), [grade, board]);
+  const roundKey = `${grade}:${board}`;
   // null means "Random All-Subjects Mix"
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
-  const [deck, setDeck] = useState<QuizQuestion[]>([]);
+  const [deck, setDeck] = useState<QuizQuestion[]>(() => buildQuestionDeck(grade, board, { count: 5 }));
   const [idx, setIdx] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [roundScore, setRoundScore] = useState(0);
   const [roundCombo, setRoundCombo] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
+  const [loadedRoundKey, setLoadedRoundKey] = useState(roundKey);
+
+  if (loadedRoundKey !== roundKey) {
+    setLoadedRoundKey(roundKey);
+    setActiveChapterId(null);
+    setDeck(buildQuestionDeck(grade, board, { count: 5 }));
+    setIdx(0);
+    setSelectedOpt(null);
+    setShowHint(false);
+    setRoundScore(0);
+    setRoundCombo(0);
+    setRoundDone(false);
+  }
 
   const activeChapter = chapters.find((c) => c.id === activeChapterId) ?? null;
 
@@ -50,11 +64,6 @@ export function OrbitSprintMode({
     setRoundCombo(0);
     setRoundDone(false);
   }
-
-  useEffect(() => {
-    startRound(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grade, board]);
 
   const currentQ = deck[idx];
 

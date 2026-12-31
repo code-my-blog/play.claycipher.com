@@ -16,7 +16,7 @@ Today `play.claycipher.com` launches straight into **AstroBubby** with zero fric
 
 ## Deploy to Vercel + Squarespace (`play.claycipher.com`)
 
-1. Import `vannavada/play.claycipher.com` in **Vercel → Add New Project** (Framework: `Vite`, Build: `npm run build`, Output: `dist`).
+1. Import `code-my-blog/play.claycipher.com` in **Vercel → Add New Project** (Framework: `Vite`, Build: `npm run build`, Output: `dist`).
 2. *(Optional for Cloud Save Accounts)* Add `DATABASE_URL` (Neon pooled Postgres URL) and `SESSION_SECRET` (random 64-char hex) in **Vercel → Settings → Environment Variables**. Tables auto-create on first request (schema also in `db/schema.sql`).
 3. In **Vercel → Project Settings → Domains**, add `play.claycipher.com`.
 4. In **Squarespace → Domains → `claycipher.com` → DNS Settings**, add:
