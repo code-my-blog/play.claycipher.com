@@ -1,6 +1,6 @@
 import type { CurriculumTrackId, DifficultyId, Grade, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
 import { playableTracks, resolveCurriculumSelection } from './curriculumSelection';
-import { canonicalExamTrack } from './examBanks';
+import { examBankForTrack, isExamTrack, isPlaceholderExamPrompt } from './examBanks';
 import { generatePoolQuestion } from './generators';
 import { getSubjectsForGrade } from './curriculum';
 import { questionContentKey } from './questionContent';
@@ -11,6 +11,7 @@ import { mergeSharedQuestions, pendingSharedUploads, markSharedUploaded, type Sh
 const LIVE_API_ORIGIN = 'https://play.claycipher.com';
 const PAGE_SIZE = 200;
 const FILL_TARGET = 40;
+const EXAM_FETCH_CAP = 1200;
 
 function isNativeApp(): boolean {
   const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -21,12 +22,18 @@ function apiUrl(path: string): string {
   return isNativeApp() ? `${LIVE_API_ORIGIN}${path}` : path;
 }
 
-function queriesFor(progress: PlayerProgress): PoolQuery[] {
+function selectedPlayableTracks(progress: PlayerProgress): CurriculumTrackId[] {
   const selection = resolveCurriculumSelection(progress);
+  const examTracks = selection.tracks.filter((track) => isExamTrack(track));
+  if (examTracks.length > 0) return playableTracks(examTracks);
+  return playableTracks(selection.tracks);
+}
+
+function queriesFor(progress: PlayerProgress): PoolQuery[] {
   const subjects = progress.focusSubjects?.length ? progress.focusSubjects : getSubjectsForGrade(progress.grade);
   const queries: PoolQuery[] = [];
-  for (const track of playableTracks(selection.tracks)) {
-    const bankTrack = canonicalExamTrack(track);
+  for (const track of selectedPlayableTracks(progress)) {
+    if (isExamTrack(track)) continue;
     for (const subject of subjects) {
       for (const conceptId of conceptsForPool(subject, progress.grade)) {
         queries.push({
@@ -34,7 +41,7 @@ function queriesFor(progress: PlayerProgress): PoolQuery[] {
           subject,
           grade: progress.grade,
           difficulty: progress.difficulty,
-          track: bankTrack,
+          track,
         });
       }
     }
@@ -43,12 +50,42 @@ function queriesFor(progress: PlayerProgress): PoolQuery[] {
 }
 
 function toRecord(query: PoolQuery, index: number, question: QuizQuestion): SharedQuestionRecord {
-  const id = question.id.startsWith('sq:') ? question.id : sharedQuestionId(query, index);
+  const id = question.id.startsWith('sq:') || question.id.startsWith('xq:') ? question.id : sharedQuestionId(query, index);
   return {
     id,
     poolKey: poolKeyFor(query),
     question: stampQuestionTags({ ...question, id }),
   };
+}
+
+async function fetchExamBank(track: string): Promise<{ configured: boolean; questions: SharedQuestionRecord[] }> {
+  const questions: SharedQuestionRecord[] = [];
+  let offset = 0;
+  let configured = false;
+  while (offset < EXAM_FETCH_CAP) {
+    const params = new URLSearchParams({
+      exam: track,
+      limit: String(PAGE_SIZE),
+      offset: String(offset),
+    });
+    const response = await fetch(apiUrl(`/api/questions?${params.toString()}`));
+    if (!response.ok) return { configured, questions };
+    const body = (await response.json()) as {
+      configured?: boolean;
+      total?: number;
+      questions?: Array<{ id: string; poolKey: string; question: QuizQuestion }>;
+    };
+    if (!body.configured) return { configured: false, questions: [] };
+    configured = true;
+    const rows = (body.questions ?? [])
+      .filter((row) => row?.question && hasRequiredQuestionTags(stampQuestionTags(row.question)))
+      .filter((row) => !isPlaceholderExamPrompt(row.question.prompt))
+      .map((row) => ({ id: row.id, poolKey: row.poolKey, question: stampQuestionTags(row.question) }));
+    questions.push(...rows);
+    offset += PAGE_SIZE;
+    if (rows.length < PAGE_SIZE || (typeof body.total === 'number' && offset >= body.total)) break;
+  }
+  return { configured, questions };
 }
 
 async function fetchPool(query: PoolQuery): Promise<{ configured: boolean; questions: SharedQuestionRecord[] }> {
@@ -86,10 +123,27 @@ async function fetchPool(query: PoolQuery): Promise<{ configured: boolean; quest
 
 export async function syncQuestionBank(progress: PlayerProgress): Promise<{ configured: boolean; fetched: number; stored: number }> {
   if (typeof window === 'undefined') return { configured: false, fetched: 0, stored: 0 };
-  const queries = queriesFor(progress);
+  const tracks = selectedPlayableTracks(progress);
+  const examTracks = tracks.filter((track) => examBankForTrack(track));
   let configured = false;
   let fetched = 0;
 
+  if (examTracks.length > 0) {
+    for (const track of examTracks) {
+      try {
+        const page = await fetchExamBank(track);
+        if (!page.configured) return { configured: false, fetched: 0, stored: 0 };
+        configured = true;
+        mergeSharedQuestions(page.questions);
+        fetched += page.questions.length;
+      } catch {
+        // Guest play continues from the local generator when the bank cannot be reached.
+      }
+    }
+    return { configured, fetched, stored: 0 };
+  }
+
+  const queries = queriesFor(progress);
   for (const query of queries) {
     try {
       const page = await fetchPool(query);
@@ -128,6 +182,7 @@ export async function syncQuestionBank(progress: PlayerProgress): Promise<{ conf
   for (const pending of pendingSharedUploads()) {
     const parsed = pending.question;
     if (!parsed.conceptId) continue;
+    if (isExamTrack(parsed.boards[0])) continue;
     uploads.push({
       id: pending.id,
       contentKey: questionContentKey(parsed),
@@ -136,7 +191,7 @@ export async function syncQuestionBank(progress: PlayerProgress): Promise<{ conf
       subject: parsed.subject,
       conceptId: parsed.conceptId,
       difficulty: parsed.difficulty,
-      track: canonicalExamTrack(parsed.boards[0]),
+      track: parsed.boards[0],
       question: parsed,
     });
   }

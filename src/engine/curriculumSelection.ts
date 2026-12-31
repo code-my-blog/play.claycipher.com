@@ -1,6 +1,4 @@
 import type { BoardTrack, CurriculumMode, CurriculumTrackId, PlayerProgress, QuizQuestion } from '../types/game';
-import { canonicalExamTrack, isExamTrack } from './examBanks';
-
 export const INDIAN_SCHOOL_TRACKS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana'];
 export const SCHOOL_TRACK_IDS: CurriculumTrackId[] = [
   'cbse',
@@ -148,11 +146,7 @@ export function applyCurriculumSelection(
 
 export function questionMatchesTracks(question: QuizQuestion, tracks: CurriculumTrackId[]): boolean {
   if (tracks.length === 0) return true;
-  return question.boards.some(
-    (board) =>
-      tracks.includes(board) ||
-      tracks.some((track) => isExamTrack(track) && isExamTrack(board) && canonicalExamTrack(track) === canonicalExamTrack(board))
-  );
+  return question.boards.some((board) => tracks.includes(board));
 }
 
 export function isIndianTrack(track: CurriculumTrackId): boolean {

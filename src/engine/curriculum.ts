@@ -107,11 +107,11 @@ export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: str
   },
   'jee-main': {
     name: 'JEE Main',
-    detail: "I'll use JEE practice with you. JEE Main and JEE Advanced share the JEE bank.",
+    detail: "I'll use JEE Main practice with you.",
   },
   'jee-advanced': {
     name: 'JEE Advanced',
-    detail: "I'll use JEE practice with you. JEE Main and JEE Advanced share the JEE bank.",
+    detail: "I'll use JEE Advanced practice with you.",
   },
   neet: {
     name: 'NEET',

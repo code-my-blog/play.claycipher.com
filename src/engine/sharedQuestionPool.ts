@@ -107,6 +107,13 @@ export function listSharedQuestions(poolKey: string): SharedQuestionRecord[] {
   return [...records.values()].filter((record) => record.poolKey === poolKey);
 }
 
+export function listSharedQuestionsForTracks(tracks: readonly string[]): QuizQuestion[] {
+  hydrateSharedQuestionPool();
+  return [...records.values()]
+    .filter((record) => record.question.boards.some((board) => tracks.includes(board)))
+    .map((record) => record.question);
+}
+
 export function mergeSharedQuestions(rows: SharedQuestionRecord[]): void {
   hydrateSharedQuestionPool();
   let changed = false;

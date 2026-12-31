@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EXAM_BANK_IDS, boardsForExamBank, canonicalExamTrack, questionBelongsToExamBank } from './examBanks';
+import { EXAM_BANK_IDS, boardsForExamBank, questionBelongsToExamBank } from './examBanks';
 import { generatePoolQuestion } from './generators';
 import { pickQuestionDeck } from './questionPicker';
 import { questionContentKey } from './questionContent';
@@ -13,10 +13,9 @@ import './questionBank';
 
 const PICKS: CurriculumTrackId[] = [
   'eamcet',
-  'jee',
-  'iit',
   'jee-main',
   'jee-advanced',
+  'iit',
   'neet',
   'sat',
   'act',
@@ -74,7 +73,7 @@ describe('separate exam question banks', () => {
     resetKidQuestionStateForTests();
   });
 
-  it('marks every requested exam as playable', () => {
+  it('marks every requested exam as playable and keeps USA and UK not ready', () => {
     for (const track of PICKS) {
       expect(trackHasQuestions(track), track).toBe(true);
     }
@@ -83,45 +82,56 @@ describe('separate exam question banks', () => {
   });
 
   it('generates at least 1000 unique questions for each exam bank', () => {
+    const stems = new Map<string, string>();
     for (const bank of EXAM_BANK_IDS) {
       const keys = new Set<string>();
-      const grade: Grade = 11;
+      const prompts = new Set<string>();
       for (let index = 0; index < 1000; index += 1) {
         const question = generatePoolQuestion(
-          { conceptId: 'algebra', subject: 'math', grade, difficulty: 1, track: bank },
+          { conceptId: 'algebra', subject: 'math', grade: 11, difficulty: 1, track: bank },
           index
         );
         expect(question, `${bank} ${index}`).not.toBeNull();
         expect(hasRequiredQuestionTags(question!)).toBe(true);
         expect(questionBelongsToExamBank(question!.boards, bank)).toBe(true);
+        expect(question!.prompt.toLowerCase()).not.toMatch(/drill set has \d+ practice cards/);
+        expect(question!.prompt).not.toMatch(/item \d+:/);
         keys.add(questionContentKey(question!));
+        prompts.add(question!.prompt);
+        const previous = stems.get(question!.prompt);
+        expect(previous, `${bank} shared stem with ${previous}`).toBeUndefined();
+        stems.set(question!.prompt, bank);
       }
       expect(keys.size, bank).toBeGreaterThanOrEqual(1000);
+      expect(prompts.size, bank).toBeGreaterThanOrEqual(1000);
     }
   });
 
   it('serves only the chosen exam and does not repeat unused wording', () => {
-    for (const track of ['eamcet', 'jee', 'iit', 'neet', 'sat'] as CurriculumTrackId[]) {
-      const bank = canonicalExamTrack(track);
+    for (const track of ['eamcet', 'jee-main', 'iit', 'neet', 'sat'] as CurriculumTrackId[]) {
       const result = playExamSets(track, 11, 8);
       expect(result.repeats, track).toBe(0);
       expect(result.unique, track).toBe(40);
       for (const question of result.deckQuestions) {
-        expect(questionBelongsToExamBank(question.boards, bank as (typeof EXAM_BANK_IDS)[number]), track).toBe(true);
+        expect(questionBelongsToExamBank(question.boards, track as (typeof EXAM_BANK_IDS)[number]), track).toBe(true);
         expect(question.boards.some((board) => board === 'cbse' || board === 'icse' || board === 'telangana')).toBe(false);
       }
     }
   });
 
-  it('lets JEE Main and JEE Advanced share the JEE bank and keeps IIT separate', () => {
+  it('keeps JEE Main, JEE Advanced, and IIT on separate banks', () => {
     const main = playExamSets('jee-main', 12, 2);
     const advanced = playExamSets('jee-advanced', 12, 2);
     const iit = playExamSets('iit', 12, 2);
-    expect(main.deckQuestions.every((question) => question.boards.includes('jee'))).toBe(true);
-    expect(advanced.deckQuestions.every((question) => question.boards.includes('jee'))).toBe(true);
+    expect(main.deckQuestions.every((question) => question.boards.includes('jee-main'))).toBe(true);
+    expect(advanced.deckQuestions.every((question) => question.boards.includes('jee-advanced'))).toBe(true);
     expect(iit.deckQuestions.every((question) => question.boards.includes('iit'))).toBe(true);
-    expect(iit.deckQuestions.some((question) => question.boards.includes('jee'))).toBe(false);
-    expect(boardsForExamBank('jee')).toEqual(['jee', 'jee-main', 'jee-advanced']);
+    expect(main.deckQuestions.some((question) => question.boards.includes('jee-advanced') || question.boards.includes('jee'))).toBe(false);
+    expect(advanced.deckQuestions.some((question) => question.boards.includes('jee-main') || question.boards.includes('iit'))).toBe(false);
+    expect(iit.deckQuestions.some((question) => question.boards.includes('jee-main') || question.boards.includes('jee-advanced'))).toBe(false);
+    expect(boardsForExamBank('jee-main')).toEqual(['jee-main']);
+    expect(boardsForExamBank('jee-advanced')).toEqual(['jee-advanced']);
+    expect(boardsForExamBank('iit')).toEqual(['iit']);
   });
 
   it('does not serve class questions for an exam-only pick', () => {

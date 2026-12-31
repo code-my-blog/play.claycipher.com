@@ -4,23 +4,24 @@ import { ensureSchema, getSql, isDbConfigured } from './_db.js';
 
 const SUBJECTS = new Set(['math', 'science', 'physics', 'chemistry', 'biology', 'english']);
 const SCHOOL_TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
-const EXAM_ALIASES: Record<string, string> = {
-  eamcet: 'eamcet',
-  jee: 'jee',
-  'jee-main': 'jee',
-  'jee-advanced': 'jee',
-  iit: 'iit',
-  neet: 'neet',
-  sat: 'sat',
-  act: 'act',
-  ap: 'ap',
-  gcse: 'gcse',
-  'a-level': 'a-level',
-  psle: 'psle',
-  'o-level': 'o-level',
-  gaokao: 'gaokao',
-  'japan-common-test': 'japan-common-test',
-};
+const EXAM_BANKS = [
+  'eamcet',
+  'jee',
+  'jee-main',
+  'jee-advanced',
+  'iit',
+  'neet',
+  'sat',
+  'act',
+  'ap',
+  'gcse',
+  'a-level',
+  'psle',
+  'o-level',
+  'gaokao',
+  'japan-common-test',
+] as const;
+const EXAM_ALIASES: Record<string, string> = Object.fromEntries(EXAM_BANKS.map((bank) => [bank, bank]));
 const TRACKS = new Set([...SCHOOL_TRACKS, ...Object.keys(EXAM_ALIASES)]);
 
 interface StoredQuestion {
@@ -116,9 +117,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           SELECT track, COUNT(*)::int AS count
           FROM bank_questions
           WHERE track IN (
-            'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+            'eamcet', 'jee', 'jee-main', 'jee-advanced', 'iit', 'neet', 'sat', 'act', 'ap',
             'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
           )
+            AND id LIKE 'xq:%'
           GROUP BY track
           ORDER BY track
         `;
@@ -149,6 +151,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           SELECT id, content_key, pool_key, payload
           FROM bank_questions
           WHERE track = ${requestedExam}
+            AND id LIKE 'xq:%'
           ORDER BY created_at ASC
           LIMIT ${limit}
           OFFSET ${offset}
@@ -157,6 +160,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           SELECT COUNT(*)::int AS count
           FROM bank_questions
           WHERE track = ${requestedExam}
+            AND id LIKE 'xq:%'
         `;
         return res.status(200).json({
           configured: true,
@@ -187,6 +191,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               AND concept_id = ${conceptId}
               AND difficulty = ${difficulty}
               AND track = ${serveTrack}
+              AND id LIKE 'xq:%'
           `
         : await sql`
             SELECT COUNT(*)::int AS count
@@ -197,7 +202,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               AND difficulty = ${difficulty}
               AND (track = ${track} OR payload->'boards' ? ${track})
               AND track NOT IN (
-                'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+                'eamcet', 'jee', 'jee-main', 'jee-advanced', 'iit', 'neet', 'sat', 'act', 'ap',
                 'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
               )
           `;
@@ -210,6 +215,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               AND concept_id = ${conceptId}
               AND difficulty = ${difficulty}
               AND track = ${serveTrack}
+              AND id LIKE 'xq:%'
             ORDER BY created_at ASC
             LIMIT ${limit}
             OFFSET ${offset}
@@ -223,7 +229,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               AND difficulty = ${difficulty}
               AND (track = ${track} OR payload->'boards' ? ${track})
               AND track NOT IN (
-                'eamcet', 'jee', 'iit', 'neet', 'sat', 'act', 'ap',
+                'eamcet', 'jee', 'jee-main', 'jee-advanced', 'iit', 'neet', 'sat', 'act', 'ap',
                 'gcse', 'a-level', 'psle', 'o-level', 'gaokao', 'japan-common-test'
               )
             ORDER BY created_at ASC

@@ -7,9 +7,10 @@ import {
   selectionFromBoard,
 } from './curriculumSelection';
 import { generateProceduralQuestion } from './generators';
+import { isExamTrack } from './examBanks';
 import { CONCEPTS, conceptsForQuestion } from './mastery';
 import { currentKidQuestionState } from './readyPool';
-import { getSharedQuestion, listSharedQuestions } from './sharedQuestionPool';
+import { getSharedQuestion, listSharedQuestions, listSharedQuestionsForTracks } from './sharedQuestionPool';
 import { conceptsForPool, defaultConceptId, poolKeyFor } from './questionPools';
 import { questionContentKey, questionSeen } from './questionContent';
 import { stampQuestionTags } from './questionTags';
@@ -94,10 +95,11 @@ function matchesFilters(
   subject?: SubjectId,
   chapterId?: string
 ): boolean {
-  const inGrade = grade >= question.grades[0] && grade <= question.grades[1];
+    const examQuestion = question.boards.some((board) => isExamTrack(board));
+  const inGrade = examQuestion || (grade >= question.grades[0] && grade <= question.grades[1]);
   const inBoard = questionMatchesTracks(question, tracks);
-  const inSub = !subject || question.subject === subject;
-  const inChap = !chapterId || question.chapterId === chapterId;
+  const inSub = examQuestion || !subject || question.subject === subject;
+  const inChap = examQuestion || !chapterId || question.chapterId === chapterId;
   return inGrade && inBoard && inSub && inChap;
 }
 
@@ -132,15 +134,18 @@ export function pickQuestionDeck(
   const count = options.count ?? 15;
   const seen = new Set(options.seenKeys ?? []);
   const lastKey = options.lastKey ?? null;
-  const tracks = playableTracks(resolvePickTracks(board, options));
+  const selected = resolvePickTracks(board, options);
+  const examSelected = selected.filter((track) => isExamTrack(track));
+  const tracks = examSelected.length > 0 ? playableTracks(examSelected) : playableTracks(selected);
+  const examOnly = examSelected.length > 0;
   if (tracks.length === 0) {
     return { deck: [], seenKeys: [...seen], lastKey };
   }
   const concept = options.conceptId ? CONCEPTS.find((item) => item.id === options.conceptId) : undefined;
   const matchesConcept = (question: QuizQuestion) =>
-    !options.conceptId || questionMatchesConcept(question, options.conceptId);
+    examOnly || !options.conceptId || questionMatchesConcept(question, options.conceptId);
   const matchesSubjects = (question: QuizQuestion) =>
-    !options.focusSubjects?.length || Boolean(options.subject) || options.focusSubjects.includes(question.subject);
+    examOnly || !options.focusSubjects?.length || Boolean(options.subject) || options.focusSubjects.includes(question.subject);
   const curated = curatedQuestions.filter(
     (question) =>
       matchesFilters(question, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
@@ -167,7 +172,8 @@ export function pickQuestionDeck(
   const tryPush = (question: QuizQuestion | null, allowSeen = false) => {
     if (!question || deck.length >= count) return;
     if (!questionMatchesTracks(question, tracks)) return;
-    if (!(grade >= question.grades[0] && grade <= question.grades[1])) return;
+    const examQuestion = question.boards.some((board) => isExamTrack(board));
+    if (!examQuestion && !(grade >= question.grades[0] && grade <= question.grades[1])) return;
     const withChapter = options.chapterId && !question.chapterId ? { ...question, chapterId: options.chapterId } : question;
     const tagged = stampQuestionTags(withChapter);
     const key = questionKey(tagged);
@@ -206,9 +212,10 @@ export function pickQuestionDeck(
         ? [concept.id]
         : conceptsForPool(subject, grade);
     for (const conceptId of conceptIds.length > 0 ? conceptIds : [defaultConceptId(subject, grade, options.chapterId)]) {
-      const shared = listSharedQuestions(
-        poolKeyFor({ conceptId, subject, grade, difficulty: preferred, track })
-      ).find((row) => {
+      const sharedPool = examOnly
+        ? listSharedQuestionsForTracks([track]).map((question) => ({ question }))
+        : listSharedQuestions(poolKeyFor({ conceptId, subject, grade, difficulty: preferred, track }));
+      const shared = sharedPool.find((row) => {
         const question = row.question;
         return (
           matchesFilters(question, grade, tracks, options.subject ?? concept?.subject, options.chapterId) &&
