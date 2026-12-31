@@ -12,6 +12,7 @@ import { hydrateSharedQuestionPool } from './sharedQuestionPool';
 import './generators';
 import { mergeMilestones, normalizeMilestones } from './milestones';
 import { defaultRankState, hydrateRankFromSets, mergeRankState, normalizeRankState } from './ranks';
+import { normalizeSessionLength } from './sessionLength';
 import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
 import {
   addAttemptCount,
@@ -64,6 +65,7 @@ export function createDefaultProgress(): PlayerProgress {
     negativeMarking: false,
     focusMode: false,
     timedSets: false,
+    sessionLength: 'short',
     adaptiveLevels: {},
     seenQuestionKeys: [],
     lastQuestionKey: null,
@@ -135,6 +137,7 @@ export function loadProgress(): PlayerProgress {
       negativeMarking: Boolean(parsed.negativeMarking),
       focusMode: Boolean(parsed.focusMode),
       timedSets: Boolean(parsed.timedSets),
+      sessionLength: normalizeSessionLength(parsed.sessionLength),
       adaptiveLevels: parsed.adaptiveLevels ?? {},
       seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-2000) : [],
       lastQuestionKey: parsed.lastQuestionKey ?? null,
@@ -195,6 +198,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     difficulty: defaults.difficulty,
     negativeMarking: defaults.negativeMarking,
     timedSets: defaults.timedSets,
+    sessionLength: defaults.sessionLength,
     adaptiveLevels: {},
     preferencesSet: false,
     preferencesCleared: true,
@@ -382,7 +386,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
 function mergedPreferences(
   local: PlayerProgress,
   remote: Partial<PlayerProgress>
-): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'adaptiveLevels'> {
+): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'sessionLength' | 'adaptiveLevels'> {
   const localCleared = Boolean(local.preferencesCleared) && !local.preferencesSet;
   const remoteCleared = Boolean(remote.preferencesCleared) && !remote.preferencesSet;
   if (localCleared) {
@@ -394,6 +398,7 @@ function mergedPreferences(
       difficulty: local.difficulty,
       negativeMarking: local.negativeMarking,
       timedSets: Boolean(local.timedSets),
+      sessionLength: normalizeSessionLength(local.sessionLength),
       adaptiveLevels: local.adaptiveLevels ?? {},
     };
   }
@@ -406,6 +411,7 @@ function mergedPreferences(
       difficulty: remote.difficulty ?? local.difficulty,
       negativeMarking: Boolean(remote.negativeMarking),
       timedSets: Boolean(remote.timedSets),
+      sessionLength: normalizeSessionLength(remote.sessionLength),
       adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
     };
   }
@@ -417,6 +423,9 @@ function mergedPreferences(
     difficulty: local.preferencesSet ? local.difficulty : (remote.difficulty ?? local.difficulty),
     negativeMarking: local.preferencesSet ? local.negativeMarking : Boolean(remote.negativeMarking),
     timedSets: local.preferencesSet ? Boolean(local.timedSets) : Boolean(remote.timedSets),
+    sessionLength: local.preferencesSet
+      ? normalizeSessionLength(local.sessionLength)
+      : normalizeSessionLength(remote.sessionLength),
     adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
   };
 }

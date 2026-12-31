@@ -2,6 +2,7 @@ import type { CompletedSet, PlayerProgress, SetReviewItem, SubjectId } from '../
 import { CHAPTER_MAP, getSubjectsForGrade, SUBJECT_META } from './curriculum';
 import { CONCEPTS, conceptsForQuestion, masteryLabel } from './mastery';
 import { gradeFromPercent, rankProgress, setPercent } from './ranks';
+import { sessionRankCopy } from './sessionLength';
 import { formatScore, normalizeScore } from './scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from './setHistory';
 
@@ -18,13 +19,13 @@ export const REVIEW_SCORE_COPY = 'Looking at a saved set does not change my scor
 export const OPEN_PLAY_COPY = 'Every class, lab, chapter, and boss stays open for me.';
 export const RANK_GRADE_COPY = 'My rank goes up when my set grades are high enough.';
 
-export function kidRankCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
+export function kidRankCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents' | 'sessionLength'>): string {
   const ranks = rankProgress(progress);
+  const session = sessionRankCopy(progress, 'kid');
   if (!ranks.next || !ranks.gradeNeeded) {
-    return `I reached ${ranks.current.name}, my top rank. I still get ${ranks.questionCount} questions in a set. ${OPEN_PLAY_COPY}`;
+    return `${session} ${OPEN_PLAY_COPY}`;
   }
-  const average = ranks.averageGrade ? ` My average at this rank is ${ranks.averageGrade}.` : ' I have not finished a scored set at this rank yet.';
-  return `I am ${ranks.current.name}. I get ${ranks.questionCount} questions in a set. ${RANK_GRADE_COPY} Next I can reach ${ranks.next.name}, with ${ranks.next.questionCount} questions. I need ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. I have finished ${ranks.setsCleared} of ${ranks.setsRequired}.${average} ${OPEN_PLAY_COPY} My scores keep adding up.`;
+  return `${session} ${RANK_GRADE_COPY} A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. ${OPEN_PLAY_COPY} My scores keep adding up.`;
 }
 
 export function allReportQuestions(progress: Pick<PlayerProgress, 'completedSets'>): ReportQuestion[] {

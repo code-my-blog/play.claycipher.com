@@ -21,7 +21,8 @@ import {
   type CurriculumTrackId,
 } from '../engine/curriculum';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
-import { PLAY_RANKS, rankGrowthCopy, rankProgress } from '../engine/ranks';
+import { PLAY_RANKS, rankProgress } from '../engine/ranks';
+import { SESSION_LENGTH_OPTIONS, normalizeSessionLength, sessionRankCopy } from '../engine/sessionLength';
 import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
@@ -273,6 +274,25 @@ export function SetupModal({
             </div>
 
             <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>How long should a set be?</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
+                A short set is 15 to 20 questions for my rank. I can also play 50, 100, or keep going until I tap Stop. This works in Lab Deck, Orbit Sprint, Star Bridge, Revise, and Exam Prep.
+              </div>
+              <div className="preference-chip-row">
+                {SESSION_LENGTH_OPTIONS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`subject-chip ${normalizeSessionLength(progress.sessionLength) === item.id ? 'active' : ''}`}
+                    onClick={() => onUpdate({ sessionLength: item.id, preferencesSet: true, preferencesCleared: false })}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Subjects I should start with</div>
               <div className="preference-chip-row">
                 {getSubjectsForGrade(progress.grade).map((subject) => {
@@ -491,7 +511,7 @@ export function SetupModal({
             <div className="settings-confirm-card">
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                I can ask the first-visit questions again. This clears saved subject, class, difficulty, timed or untimed sets, and negative marking. Your scores, mastery, and guest progress on this device stay as they are.
+                I can ask the first-visit questions again. This clears saved subject, class, difficulty, set length, timed or untimed sets, and negative marking. Your scores, mastery, and guest progress on this device stay as they are.
               </p>
               {!confirmPreferenceReset ? (
                 <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
@@ -735,7 +755,7 @@ export function SetupModal({
                   Your scores keep adding up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
                 </div>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 8 }}>
-                  {rankGrowthCopy(progress)}
+                  {sessionRankCopy(progress, 'growth')}
                 </div>
                 <ol className="rank-ladder">
                   {PLAY_RANKS.map((rank) => {
@@ -744,7 +764,7 @@ export function SetupModal({
                       <li key={rank.id} className={current ? 'current' : ''}>
                         <strong>{rank.name}</strong>
                         <span>
-                          {rank.questionCount} questions
+                          {rank.questionCount} questions in a short set
                           {rank.advance ? ` • I'll raise you after ${rank.advance.setsRequired} sets at ${rank.advance.gradeNeeded}` : " • I'm at the top with you"}
                         </span>
                       </li>

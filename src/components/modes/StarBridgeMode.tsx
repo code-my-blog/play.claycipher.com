@@ -8,11 +8,13 @@ import { questionKey } from '../../engine/questionPicker';
 import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
+import { sessionProgressLabel } from '../../engine/sessionLength';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SessionStopBar } from '../SessionStopBar';
 import { SetTimer } from '../SetTimer';
 
 interface StarBridgeModeProps {
@@ -41,6 +43,7 @@ interface StarBridgeModeProps {
   negativeMarking: boolean;
   timedSets: boolean;
   questionCount: number;
+  perpetual: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
 }
@@ -64,9 +67,11 @@ export function StarBridgeMode({
   negativeMarking,
   timedSets,
   questionCount,
+  perpetual,
   onDeckServed,
   onSetComplete,
 }: StarBridgeModeProps) {
+  const dealCount = perpetual ? 1 : questionCount;
   const trackOptions = { curriculumMode, curriculumTracks };
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
@@ -78,7 +83,7 @@ export function StarBridgeMode({
   function dealDeck(sub: SubjectId | 'all') {
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: sub === 'all' ? undefined : sub,
-      count: questionCount,
+      count: dealCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: sub === 'all' ? focusSubjects : undefined,
@@ -90,7 +95,7 @@ export function StarBridgeMode({
     onDeckServed(picked.seenKeys, picked.lastKey);
     return picked.deck;
   }
-  const battleKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}`;
+  const battleKey = `${grade}:${board}:${curriculumMode ?? ''}:${(curriculumTracks ?? []).join(',')}:${difficulty}:${focusSubjects.join(',')}:${questionCount}:${perpetual ? 'p' : 'f'}`;
   const [bossIdx, setBossIdx] = useState(0);
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
 
@@ -98,7 +103,7 @@ export function StarBridgeMode({
   const [bossHp, setBossHp] = useState(BOSS_ROSTER[0].maxHp);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
     buildTrackedQuestionDeck(grade, board, {
-      count: questionCount,
+      count: dealCount,
       seenKeys: [...seenQuestionKeys, ...scoredQuestionKeys],
       lastKey: lastQuestionKey,
       focusSubjects,
@@ -116,6 +121,9 @@ export function StarBridgeMode({
   const [bossShake, setBossShake] = useState(false);
   const [battleLog, setBattleLog] = useState(BOSS_ROSTER[0].taunt);
   const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const [answeredCount, setAnsweredCount] = useState(0);
+  const [bossCleared, setBossCleared] = useState(false);
+  const stoppedRef = useRef(false);
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('bridge-start');
@@ -137,10 +145,13 @@ export function StarBridgeMode({
     setBeamKey(0);
     setBattleLog(BOSS_ROSTER[0].taunt);
     setFinishedSet(null);
+    setAnsweredCount(0);
+    setBossCleared(false);
   }
 
   useEffect(() => {
     reviewRef.current = [];
+    stoppedRef.current = false;
     startedAtRef.current = Date.now();
   }, [battleKey]);
 
@@ -160,12 +171,16 @@ export function StarBridgeMode({
     setBattleLog(b.taunt);
     reviewRef.current = [];
     setFinishedSet(null);
+    setAnsweredCount(0);
+    setBossCleared(false);
+    stoppedRef.current = false;
     startedAtRef.current = Date.now();
     setTimerKey(`bridge-${Date.now()}`);
   }
 
   const currentQ = deck[qIdx] ?? deck[0];
-  const isVictory = bossHp <= 0;
+  const setDone = Boolean(finishedSet);
+  const isVictory = setDone && (bossCleared || bossHp <= 0);
 
   useEffect(() => {
     if (deck.length === 0) return;
@@ -175,7 +190,34 @@ export function StarBridgeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck]);
 
+  function finishBattle() {
+    if (stoppedRef.current) return;
+    stoppedRef.current = true;
+    const set = buildCompletedSet({
+      mode: 'bridge',
+      title: `Star Bridge • ${boss.name}`,
+      items: reviewRef.current,
+      negativeMarking,
+      elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+    });
+    setFinishedSet(set);
+    onSetComplete(set);
+    onAttemptComplete({ subject: currentQ?.subject, chapterId: currentQ?.chapterId, mode: 'bridge' });
+    setBattleLog(bossCleared || bossHp <= 0 ? boss.victoryLine : 'This Star Bridge set is done. Here is my score and review.');
+  }
+
+  function handleStop() {
+    finishBattle();
+  }
+
   function advanceAfterHit() {
+    if (stoppedRef.current) return;
+    const nextAnswered = reviewRef.current.length;
+    setAnsweredCount(nextAnswered);
+    if (!perpetual && nextAnswered >= questionCount) {
+      finishBattle();
+      return;
+    }
     const used = deck.map(questionKey);
     const subject = subjectFilter === 'all' ? currentQ?.subject : subjectFilter;
     const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
@@ -195,16 +237,17 @@ export function StarBridgeMode({
     });
     if (picked.deck[0]) onDeckServed(picked.seenKeys, picked.lastKey);
 
-    if (qIdx + 1 >= deck.length) {
-      setDeck(picked.deck[0] ? [picked.deck[0], ...dealDeck(subjectFilter).slice(1)] : dealDeck(subjectFilter));
-      setQIdx(0);
-    } else if (picked.deck[0]) {
+    if (picked.deck[0]) {
       setDeck((prev) => {
         const copy = [...prev];
-        copy[qIdx + 1] = picked.deck[0];
+        if (perpetual || qIdx + 1 >= copy.length) copy.push(picked.deck[0]);
+        else copy[qIdx + 1] = picked.deck[0];
         return copy;
       });
       setQIdx(qIdx + 1);
+    } else if (perpetual) {
+      finishBattle();
+      return;
     } else {
       setQIdx(qIdx + 1);
     }
@@ -213,12 +256,13 @@ export function StarBridgeMode({
   }
 
   function handleAttack(optIdx: number) {
-    if (!currentQ || isVictory || locked) return;
+    if (!currentQ || setDone || locked) return;
     const isCorrect = optIdx === currentQ.correctIndex;
     const key = questionKey(currentQ);
     const alreadyScored = scoredQuestionKeys.includes(key);
     setLocked(true);
     reviewRef.current = [...reviewRef.current, reviewFromQuestion(currentQ, optIdx, alreadyScored)];
+    setAnsweredCount(reviewRef.current.length);
     onDeckServed(
       seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key],
       key
@@ -245,17 +289,12 @@ export function StarBridgeMode({
       if (nextBossHp <= 0) {
         onAnswer(currentQ.subject, true, 50, currentQ, key);
         onBossDefeated(boss.id);
-        onAttemptComplete({ subject: currentQ.subject, chapterId: currentQ.chapterId, mode: 'bridge' });
-        const set = buildCompletedSet({
-          mode: 'bridge',
-          title: `Star Bridge • ${boss.name}`,
-          items: reviewRef.current,
-          negativeMarking,
-          elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
-        });
-        setFinishedSet(set);
-        onSetComplete(set);
-        setBattleLog(boss.victoryLine);
+        setBossCleared(true);
+        setBattleLog(`${boss.victoryLine} ${perpetual ? 'I can keep going until I tap Stop.' : 'I still have more questions in this set.'}`);
+        window.setTimeout(() => {
+          if (perpetual) setBossHp(boss.maxHp);
+          advanceAfterHit();
+        }, 1100);
       } else {
         onAnswer(currentQ.subject, true, 0, currentQ, key);
         setBattleLog(`You hit my shield! That took ${dmg} HP. ${currentQ.explanation}`);
@@ -401,18 +440,22 @@ export function StarBridgeMode({
 
         {/* Battle Log */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <SetTimer timed={timedSets} active={!isVictory} resetKey={timerKey} />
+          <SetTimer timed={timedSets} active={!setDone} resetKey={timerKey} />
         </div>
         <div className={`feedback-banner ${isVictory ? 'success' : ''}`} style={{ marginTop: 0, marginBottom: 16 }}>
           <strong>{isVictory ? 'You won: ' : 'I say: '}</strong>
           {battleLog}
         </div>
 
-        {isVictory && finishedSet ? (
-          <div className="boss-victory">
-            <p className="preference-kicker">You did it</p>
-            <h2>You beat me!</h2>
-            <p>{boss.victoryLine} I stay open if you want a rematch. There is still no paywall.</p>
+        {setDone && finishedSet ? (
+          <div className={isVictory ? 'boss-victory' : ''}>
+            {isVictory ? (
+              <>
+                <p className="preference-kicker">You did it</p>
+                <h2>You beat me!</h2>
+                <p>{boss.victoryLine} I stay open if you want a rematch. There is still no paywall.</p>
+              </>
+            ) : null}
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
@@ -432,12 +475,13 @@ export function StarBridgeMode({
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
-                <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • 30 DMG
+                <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • 30 DMG • {sessionProgressLabel(answeredCount, questionCount, perpetual)}
               </span>
               <button type="button" className="btn btn-sm btn-accent" onClick={() => setShowHint(true)}>
                 <Lightbulb size={14} /> Hint
               </button>
             </div>
+            <SessionStopBar perpetual={perpetual} answered={answeredCount} onStop={handleStop} />
 
             <h2 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
 
@@ -449,7 +493,7 @@ export function StarBridgeMode({
 
             <HintNudge
               resetKey={`${currentQ.id}-${qIdx}`}
-              active={!locked && !showHint && !isVictory}
+              active={!locked && !showHint && !setDone}
               onAccept={() => setShowHint(true)}
             />
 

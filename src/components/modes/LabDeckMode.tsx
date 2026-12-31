@@ -13,6 +13,7 @@ import {
   reviewFromLabCheck,
 } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
+import { sessionProgressLabel } from '../../engine/sessionLength';
 import type {
   ChemLabPuzzle,
   CompletedSet,
@@ -27,6 +28,7 @@ import type {
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
+import { SessionStopBar } from '../SessionStopBar';
 import { SetTimer } from '../SetTimer';
 
 interface LabDeckModeProps {
@@ -38,6 +40,9 @@ interface LabDeckModeProps {
   onCompleteLab: (labId: string, subject: SubjectId, labTitle: string) => void;
   onSetComplete: (set: CompletedSet) => void;
   timedSets: boolean;
+  questionCount: number;
+  perpetual: boolean;
+  seenLabIds: string[];
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -56,6 +61,9 @@ export function LabDeckMode({
   onCompleteLab,
   onSetComplete,
   timedSets,
+  questionCount,
+  perpetual,
+  seenLabIds,
 }: LabDeckModeProps) {
   // Show every lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
@@ -69,23 +77,57 @@ export function LabDeckMode({
     });
   }, [grade, focusSubjects]);
 
-  const [selectedId, setSelectedId] = useState<string>(orderedLabs[0].id);
+  function pickLab(exclude: string[], preferUnseen: boolean): LabPuzzle {
+    const unusedSession = orderedLabs.filter((lab) => !exclude.includes(lab.id));
+    const unusedEver = unusedSession.filter((lab) => !seenLabIds.includes(lab.id) && !completedLabs.includes(lab.id));
+    const pool = preferUnseen && unusedEver.length > 0 ? unusedEver : unusedSession.length > 0 ? unusedSession : orderedLabs;
+    return pool[0] ?? orderedLabs[0];
+  }
+
+  const [selectedId, setSelectedId] = useState<string>(() => pickLab([], true).id);
   const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const [labSolved, setLabSolved] = useState(false);
+  const [labsDone, setLabsDone] = useState(0);
+  const sessionSeenRef = useRef<string[]>([]);
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('lab-start');
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
+  const sessionKey = `${grade}:${questionCount}:${perpetual ? 'p' : 'f'}:${focusSubjects.join(',')}`;
+  const [loadedSessionKey, setLoadedSessionKey] = useState(sessionKey);
+
+  if (loadedSessionKey !== sessionKey) {
+    setLoadedSessionKey(sessionKey);
+    setSelectedId(pickLab([], true).id);
+    setFinishedSet(null);
+    setLabSolved(false);
+    setLabsDone(0);
+  }
 
   useEffect(() => {
+    sessionSeenRef.current = [];
+    reviewRef.current = [];
     startedAtRef.current = Date.now();
-  }, []);
+  }, [sessionKey]);
+
+  function startFreshSession() {
+    sessionSeenRef.current = [];
+    reviewRef.current = [];
+    setSelectedId(pickLab([], true).id);
+    setFinishedSet(null);
+    setLabSolved(false);
+    setLabsDone(0);
+    startedAtRef.current = Date.now();
+    setTimerKey(`lab-${Date.now()}`);
+  }
 
   function chooseLab(labId: string) {
+    if (finishedSet) {
+      startFreshSession();
+      return;
+    }
     setSelectedId(labId);
-    reviewRef.current = [];
-    setFinishedSet(null);
-    startedAtRef.current = Date.now();
-    setTimerKey(`lab-${labId}-${Date.now()}`);
+    setLabSolved(false);
   }
 
   function recordLabCheck(puzzle: LabPuzzle, kidAnswer: string, isCorrect: boolean) {
@@ -95,16 +137,38 @@ export function LabDeckMode({
     ];
   }
 
-  function finishLab(lab: LabPuzzle, subject: SubjectId) {
-    onCompleteLab(lab.id, subject, lab.title);
+  function finishSession() {
     const set = buildCompletedSet({
       mode: 'lab',
-      title: `Lab Deck • ${lab.title}`,
+      title: perpetual ? 'Lab Deck • until I stop' : `Lab Deck • ${questionCount} labs`,
       items: reviewRef.current,
       elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
     });
     setFinishedSet(set);
     onSetComplete(set);
+  }
+
+  function finishLab(lab: LabPuzzle, subject: SubjectId) {
+    onCompleteLab(lab.id, subject, lab.title);
+    if (!sessionSeenRef.current.includes(lab.id)) sessionSeenRef.current = [...sessionSeenRef.current, lab.id];
+    const nextDone = labsDone + 1;
+    setLabsDone(nextDone);
+    setLabSolved(true);
+  }
+
+  function goNextLab() {
+    if (!perpetual && labsDone >= questionCount) {
+      finishSession();
+      return;
+    }
+    const next = pickLab(sessionSeenRef.current, true);
+    setSelectedId(next.id);
+    setLabSolved(false);
+  }
+
+  function handleStop() {
+    if (finishedSet) return;
+    finishSession();
   }
 
   return (
@@ -133,18 +197,23 @@ export function LabDeckMode({
         />
 
         {!finishedSet && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
+              Lab {sessionProgressLabel(labSolved ? Math.max(0, labsDone - 1) : labsDone, questionCount, perpetual)}
+            </span>
             <SetTimer timed={timedSets} active={!finishedSet} resetKey={timerKey} />
           </div>
         )}
+
+        {!finishedSet && <SessionStopBar perpetual={perpetual} answered={labsDone} onStop={handleStop} />}
 
         {finishedSet ? (
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
             actions={
-              <button type="button" className="btn btn-primary" onClick={() => chooseLab(activeLab.id)}>
-                Try this lab again
+              <button type="button" className="btn btn-primary" onClick={startFreshSession}>
+                Play another lab set with me
               </button>
             }
           />
@@ -193,6 +262,13 @@ export function LabDeckMode({
             labScore={labScore}
             overallScore={overallScore}
           />
+        )}
+        {labSolved && (
+          <div style={{ marginTop: 16 }}>
+            <button type="button" className="btn btn-primary" onClick={goNextLab}>
+              {!perpetual && labsDone >= questionCount ? 'Finish lab set' : 'Next lab'}
+            </button>
+          </div>
         )}
           </>
         )}

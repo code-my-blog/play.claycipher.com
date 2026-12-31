@@ -2,7 +2,8 @@ import { Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ART } from '../assets/art';
 import { getSubjectsForGrade, SUBJECT_META } from '../engine/curriculum';
-import type { DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { SESSION_LENGTH_OPTIONS, normalizeSessionLength } from '../engine/sessionLength';
+import type { DifficultyId, Grade, PlayerProgress, SessionLengthId, SubjectId } from '../types/game';
 
 interface PreferenceScreenProps {
   progress: PlayerProgress;
@@ -21,6 +22,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
   const [difficulty, setDifficulty] = useState<DifficultyId>(progress.difficulty);
   const [negativeMarking, setNegativeMarking] = useState(Boolean(progress.negativeMarking));
   const [timedSets, setTimedSets] = useState(Boolean(progress.timedSets));
+  const [sessionLength, setSessionLength] = useState<SessionLengthId>(normalizeSessionLength(progress.sessionLength));
   const [focusSubjects, setFocusSubjects] = useState<SubjectId[]>(
     progress.focusSubjects.length > 0 ? progress.focusSubjects : getSubjectsForGrade(progress.grade)
   );
@@ -53,6 +55,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
       focusSubjects,
       negativeMarking,
       timedSets,
+      sessionLength,
       adaptiveLevels: {},
       preferencesSet: true,
       preferencesCleared: false,
@@ -101,6 +104,25 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
                 onClick={() => handleGrade(item)}
               >
                 Class {item}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="preference-block">
+          <h2>How long should a set be?</h2>
+          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
+            A short set is 15 to 20 questions. I can also play 50, 100, or keep going until I tap Stop. You can change this later in preferences.
+          </p>
+          <div className="preference-chip-row">
+            {SESSION_LENGTH_OPTIONS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`subject-chip ${sessionLength === item.id ? 'active' : ''}`}
+                onClick={() => setSessionLength(item.id)}
+              >
+                {item.label}
               </button>
             ))}
           </div>

@@ -10,11 +10,18 @@ const DIFFICULTY_LABEL: Record<DifficultyId, string> = {
   3: 'Challenge',
 };
 
-export function preferenceSummary(progress: Pick<PlayerProgress, 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets'>): string {
+export function preferenceSummary(progress: Pick<PlayerProgress, 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'sessionLength' | 'rankId' | 'rankSetPercents'>): string {
   const subjects = progress.focusSubjects.map((subject) => SUBJECT_META[subject]?.label ?? subject).join(', ');
   const marking = progress.negativeMarking ? 'marking on' : 'marking off';
   const timing = progress.timedSets ? 'timed sets' : 'untimed sets';
-  return `Class ${progress.grade} • ${subjects || 'all subjects'} • ${DIFFICULTY_LABEL[progress.difficulty]} • ${marking} • ${timing}`;
+  const length = progress.sessionLength === 'perpetual'
+    ? 'keep going until I stop'
+    : progress.sessionLength === '50'
+      ? '50 questions'
+      : progress.sessionLength === '100'
+        ? '100 questions'
+        : 'short set';
+  return `Class ${progress.grade} • ${subjects || 'all subjects'} • ${DIFFICULTY_LABEL[progress.difficulty]} • ${marking} • ${timing} • ${length}`;
 }
 
 export function snapshotProgress(progress: PlayerProgress): Omit<PlayerProgress, 'milestones'> {
@@ -83,6 +90,7 @@ export function preferencesChanged(
     prev.difficulty !== next.difficulty ||
     prev.negativeMarking !== next.negativeMarking ||
     prev.timedSets !== next.timedSets ||
+    prev.sessionLength !== next.sessionLength ||
     prev.focusSubjects.join(',') !== next.focusSubjects.join(',')
   );
 }

@@ -14,7 +14,7 @@ import { conceptsForQuestion } from './mastery';
 import { questionKey } from './questionPicker';
 
 export const MAX_COMPLETED_SETS = 40;
-export const MAX_SET_ITEMS = 40;
+export const MAX_SET_ITEMS = 500;
 
 export const MODE_LABELS: Record<GameModeId, string> = {
   lab: 'Lab Deck',

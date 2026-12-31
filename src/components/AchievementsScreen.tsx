@@ -87,7 +87,7 @@ export function AchievementsScreen({ progress, startAt, onClose, onOpenFinishedS
             <div className="achievements-stats">
               <button type="button" className="achievements-stat" onClick={() => open({ kind: 'rank' })}>
                 <strong>{report.rankName}</strong>
-                <span>My rank • {report.questionCount} questions</span>
+                <span>My rank • {report.questionCount} questions in a short set</span>
               </button>
               <button type="button" className="achievements-stat" onClick={() => open({ kind: 'stars' })}>
                 <strong>{report.stars}</strong>

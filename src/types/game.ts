@@ -142,6 +142,8 @@ export interface CompletedSet {
 
 export type RankId = 'spark' | 'comet' | 'nebula' | 'galaxy' | 'cosmos';
 
+export type SessionLengthId = 'short' | '50' | '100' | 'perpetual';
+
 export type MilestoneReason = 'preferences' | 'game' | 'mastery' | 'reset';
 
 export interface PlayMilestone {
@@ -181,6 +183,7 @@ export interface PlayerProgress {
   negativeMarking: boolean;
   focusMode: boolean;
   timedSets: boolean;
+  sessionLength: SessionLengthId;
   adaptiveLevels: Record<string, DifficultyId>;
   seenQuestionKeys: string[];
   lastQuestionKey: string | null;

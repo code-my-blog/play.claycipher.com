@@ -125,7 +125,7 @@ export function pickQuestionDeck(
   board: BoardTrack,
   options: QuestionPickOptions = {}
 ): { deck: QuizQuestion[]; seenKeys: string[]; lastKey: string | null } {
-  const count = options.count ?? 6;
+  const count = options.count ?? 15;
   const seen = new Set(options.seenKeys ?? []);
   const lastKey = options.lastKey ?? null;
   const tracks = resolvePickTracks(board, options);
@@ -250,7 +250,7 @@ export function pickQuestionDeck(
   for (const question of ranked) tryPush(question);
 
   guard = 0;
-  while (deck.length < count && guard < 80) {
+  while (deck.length < count && guard < Math.max(count * 4, 80)) {
     const subject = subjects[guard % subjects.length];
     const track = tracks[guard % tracks.length] ?? 'cbse';
     tryPush(
