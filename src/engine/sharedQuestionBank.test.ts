@@ -109,7 +109,7 @@ describe('shared generated question bank and mixed curriculum tracks', () => {
     expect(databaseUrl).toBeUndefined();
     const question = generateProceduralQuestion(5, 'math', 3, 1, undefined, undefined, [], 7, 'telangana');
     expect(question).not.toBeNull();
-    expect(question?.boards).toEqual(['telangana']);
+    expect(question?.boards).toEqual(['cbse', 'icse', 'telangana']);
   });
 
   it('draws Japan questions with yen and official elementary arithmetic ideas', () => {

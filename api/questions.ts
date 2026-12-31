@@ -64,7 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const conceptId = typeof req.query.conceptId === 'string' ? req.query.conceptId : '';
       const difficulty = asInt(req.query.difficulty);
       const track = typeof req.query.track === 'string' ? req.query.track : '';
-      const limit = Math.min(Math.max(asInt(req.query.limit) ?? 40, 1), 80);
+      const limit = Math.min(Math.max(asInt(req.query.limit) ?? 40, 1), 200);
       const offset = Math.max(asInt(req.query.offset) ?? 0, 0);
 
       if (req.query.counts === '1') {
@@ -74,11 +74,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           GROUP BY grade, subject
           ORDER BY grade, subject
         `;
+        const pools = await sql`
+          SELECT grade, subject, concept_id, difficulty, COUNT(*)::int AS count
+          FROM bank_questions
+          GROUP BY grade, subject, concept_id, difficulty
+          ORDER BY grade, subject, concept_id, difficulty
+        `;
         return res.status(200).json({
           configured: true,
           counts: rows.map((row) => ({
             grade: Number(row.grade),
             subject: String(row.subject),
+            count: Number(row.count),
+          })),
+          pools: pools.map((row) => ({
+            grade: Number(row.grade),
+            subject: String(row.subject),
+            conceptId: String(row.concept_id),
+            difficulty: Number(row.difficulty),
             count: Number(row.count),
           })),
         });
@@ -95,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           AND subject = ${subject}
           AND concept_id = ${conceptId}
           AND difficulty = ${difficulty}
-          AND track = ${track}
+          AND (track = ${track} OR payload->'boards' ? ${track})
       `;
       const rows = await sql`
         SELECT id, content_key, pool_key, payload
@@ -104,7 +117,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           AND subject = ${subject}
           AND concept_id = ${conceptId}
           AND difficulty = ${difficulty}
-          AND track = ${track}
+          AND (track = ${track} OR payload->'boards' ? ${track})
         ORDER BY created_at ASC
         LIMIT ${limit}
         OFFSET ${offset}

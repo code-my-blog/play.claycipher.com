@@ -8,7 +8,7 @@ import { stampQuestionTags, hasRequiredQuestionTags } from './questionTags';
 import { mergeSharedQuestions, pendingSharedUploads, markSharedUploaded, type SharedQuestionRecord } from './sharedQuestionPool';
 
 const LIVE_API_ORIGIN = 'https://play.claycipher.com';
-const PAGE_SIZE = 80;
+const PAGE_SIZE = 200;
 const FILL_TARGET = 40;
 
 function isNativeApp(): boolean {
@@ -53,7 +53,7 @@ async function fetchPool(query: PoolQuery): Promise<{ configured: boolean; quest
   const questions: SharedQuestionRecord[] = [];
   let offset = 0;
   let configured = false;
-  while (offset < 400) {
+  while (offset < 2000) {
     const params = new URLSearchParams({
       grade: String(query.grade),
       subject: query.subject,

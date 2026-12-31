@@ -51,5 +51,20 @@ export async function ensureSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_bank_questions_serve
       ON bank_questions (grade, subject, concept_id, difficulty, track)
   `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS bank_labs (
+      id TEXT PRIMARY KEY,
+      content_key TEXT UNIQUE NOT NULL,
+      grade_min SMALLINT NOT NULL,
+      grade_max SMALLINT NOT NULL,
+      kind TEXT NOT NULL,
+      payload JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_bank_labs_grade
+      ON bank_labs (grade_min, grade_max)
+  `;
   schemaReady = true;
 }

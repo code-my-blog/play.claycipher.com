@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { generatePoolQuestion } from './generators';
 import { labsForGrade } from './labBank';
 import { pickQuestionDeck } from './questionPicker';
-import { questionContentKey } from './questionContent';
+import { labContentKey, questionContentKey } from './questionContent';
 import { conceptsForPool } from './questionPools';
 import { getSubjectsForGrade } from './curriculum';
 import { resetSharedQuestionPoolForTests } from './sharedQuestionPool';
@@ -77,17 +77,20 @@ describe('question bank no-repeat and tags', () => {
   it('keeps at least 1000 unique generated prompts in Class 2 and Class 6 pools', () => {
     for (const grade of [2, 6] as Grade[]) {
       for (const subject of getSubjectsForGrade(grade)) {
-        const conceptId = conceptsForPool(subject, grade)[0];
-        const prompts = new Set<string>();
-        for (let index = 0; index < 1600; index += 1) {
-          const question = generatePoolQuestion(
-            { conceptId, subject, grade, difficulty: 1, track: 'cbse' },
-            index
-          );
-          expect(question).not.toBeNull();
-          prompts.add(questionContentKey(question!));
+        for (const conceptId of conceptsForPool(subject, grade)) {
+          for (const difficulty of [1, 2, 3] as const) {
+            const prompts = new Set<string>();
+            for (let index = 0; index < 1600; index += 1) {
+              const question = generatePoolQuestion(
+                { conceptId, subject, grade, difficulty, track: 'cbse' },
+                index
+              );
+              expect(question).not.toBeNull();
+              prompts.add(questionContentKey(question!));
+            }
+            expect(prompts.size, `${grade} ${subject} ${conceptId} d${difficulty}`).toBeGreaterThanOrEqual(1000);
+          }
         }
-        expect(prompts.size, `${grade} ${subject}`).toBeGreaterThanOrEqual(1000);
       }
     }
   });
@@ -97,6 +100,8 @@ describe('question bank no-repeat and tags', () => {
     expect(labsForGrade(6).length).toBeGreaterThan(10);
     const ids = labsForGrade(6).map((lab) => lab.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const keys = labsForGrade(2).map((lab) => labContentKey(lab));
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it('keeps Orbit Sprint, Star Bridge, Revise, and Exam Prep from repeating Class 2 and Class 6 wording', () => {

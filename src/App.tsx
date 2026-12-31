@@ -19,6 +19,7 @@ import { RevisionMode } from './components/modes/RevisionMode';
 import { StarBridgeMode } from './components/modes/StarBridgeMode';
 import { fetchCloudSession, syncProgressToCloud, type CloudUser } from './engine/cloudSync';
 import { syncQuestionBank } from './engine/questionBankStore';
+import { syncLabBank } from './engine/labBankStore';
 import { CHAPTER_MAP } from './engine/curriculum';
 import {
   appendMilestone,
@@ -117,7 +118,7 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    void syncQuestionBank(progress).then((result) => {
+    void Promise.all([syncQuestionBank(progress), syncLabBank(progress.grade)]).then(([result]) => {
       if (!active || !result.configured) return;
       setProgress((prev) => prepareReadyPool(prev));
     });

@@ -1,69 +1,98 @@
 import type { ChemLabPuzzle, Grade, LabPuzzle } from '../types/game';
 import { LAB_PUZZLES } from './questionBank';
+import { labContentKey } from './questionContent';
 
 const BOARDS: LabPuzzle['boards'] = ['cbse', 'icse', 'telangana'];
+
+const RUPEE_ITEMS: Array<[string, string]> = [
+  ['star badge', '⭐'],
+  ['moon cookie', '🍪'],
+  ['comet sticker', '☄️'],
+  ['rocket pencil', '✏️'],
+  ['planet marble', '🪐'],
+  ['rover pin', '📌'],
+];
+
+const SENTENCE_NOUNS = ['rocket', 'comet', 'planet', 'rover', 'star', 'moon', 'orbiter', 'capsule', 'meteor', 'satellite'];
+const SENTENCE_VERBS = ['flies', 'glows', 'spins', 'rolls', 'shines', 'moves', 'drifts', 'rises'];
+const SENTENCE_ADJECTIVES = ['bright', 'tiny', 'silver', 'swift'];
 
 function inGrade(lab: LabPuzzle, grade: Grade): boolean {
   return grade >= lab.grades[0] && grade <= lab.grades[1];
 }
 
-export function labsForGrade(grade: Grade): LabPuzzle[] {
+const storedLabs = new Map<Grade, LabPuzzle[]>();
+
+export function rememberStoredLabs(grade: Grade, labs: LabPuzzle[]): void {
+  storedLabs.set(grade, labs);
+}
+
+export function clearStoredLabsForTests(): void {
+  storedLabs.clear();
+}
+
+export function generatedLabsForGrade(grade: Grade): LabPuzzle[] {
   const labs: LabPuzzle[] = LAB_PUZZLES.filter((lab) => inGrade(lab, grade));
-  const seen = new Set(labs.map((lab) => lab.id));
+  const seenIds = new Set(labs.map((lab) => lab.id));
+  const seenContent = new Set(labs.map((lab) => labContentKey(lab)));
+
+  const push = (lab: LabPuzzle) => {
+    const key = labContentKey(lab);
+    if (seenIds.has(lab.id) || seenContent.has(key)) return;
+    labs.push(lab);
+    seenIds.add(lab.id);
+    seenContent.add(key);
+  };
 
   if (grade <= 6) {
-    for (let index = 0; index < 36; index += 1) {
-      const price = 4 + (index % 18);
-      const qty = 2 + (Math.floor(index / 18) % 6);
-      const id = `labgen-rupee-${grade}-${index}`;
-      if (seen.has(id)) continue;
-      labs.push({
-        id,
+    for (let index = 0; index < 180; index += 1) {
+      const [itemName, itemEmoji] = RUPEE_ITEMS[index % RUPEE_ITEMS.length];
+      const price = 3 + (index % 22);
+      const qty = 1 + (Math.floor(index / 22) % 8);
+      push({
+        id: `labgen-rupee-${grade}-${index}`,
         kind: 'rupee-shop',
         title: `Moon Market ${index + 1}`,
-        itemName: 'star badge',
-        itemEmoji: '⭐',
+        itemName,
+        itemEmoji,
         targetRupees: price * qty,
         coins: [1, 2, 5, 10],
         grades: [grade, grade],
         boards: BOARDS,
         hint: `Make exactly ₹${price * qty} using the coins.`,
       });
-      seen.add(id);
     }
   }
 
   if (grade <= 5) {
-    const nouns = ['rocket', 'comet', 'planet', 'rover', 'star', 'moon'];
-    const verbs = ['flies', 'glows', 'spins', 'rolls', 'shines', 'moves'];
-    for (let index = 0; index < 24; index += 1) {
-      const noun = nouns[index % nouns.length];
-      const verb = verbs[Math.floor(index / nouns.length) % verbs.length];
-      const tokens = ['The', 'bright', noun, verb, 'past', 'Mars.'];
-      const id = `labgen-sentence-${grade}-${index}`;
-      labs.push({
-        id,
+    for (let index = 0; index < 160; index += 1) {
+      const noun = SENTENCE_NOUNS[index % SENTENCE_NOUNS.length];
+      const verb = SENTENCE_VERBS[Math.floor(index / SENTENCE_NOUNS.length) % SENTENCE_VERBS.length];
+      const adjective = SENTENCE_ADJECTIVES[Math.floor(index / (SENTENCE_NOUNS.length * SENTENCE_VERBS.length)) % SENTENCE_ADJECTIVES.length];
+      const tokens = ['The', adjective, noun, verb, 'past', 'Mars.'];
+      push({
+        id: `labgen-sentence-${grade}-${index}`,
         kind: 'english-forge',
         title: `Sentence Rocket ${index + 1}`,
         instruction: 'Build a clean, grammatically correct sentence:',
-        sourceSentence: `Arrange the scrambled space log: The bright ${noun} ...`,
+        sourceSentence: `Arrange the scrambled space log: The ${adjective} ${noun} ...`,
         wordBank: [...tokens, 'flying'],
         expectedTokens: tokens,
         grades: [grade, grade],
         boards: BOARDS,
-        hint: `Start with "The bright ${noun}..."`,
+        hint: `Start with "The ${adjective} ${noun}..."`,
         explanation: `"${tokens.join(' ')}" is the complete sentence.`,
       });
     }
   }
 
   if (grade >= 6) {
-    for (let index = 0; index < 36; index += 1) {
-      const left = 3 + (index % 9);
-      const targetNet = 2 + (Math.floor(index / 9) % 10);
-      const id = `labgen-force-${grade}-${index}`;
-      labs.push({
-        id,
+    for (let index = 0; index < 180; index += 1) {
+      const left = 2 + (index % 11);
+      const targetNet = 1 + (Math.floor(index / 11) % 12);
+      if (left + targetNet > 24) continue;
+      push({
+        id: `labgen-force-${grade}-${index}`,
         kind: 'physics-force',
         title: `Force Bench ${index + 1}`,
         scenario: `The left thruster is fixed at ${left} N. Adjust the right thruster so the net force is ${targetNet} N to the right.`,
@@ -79,7 +108,7 @@ export function labsForGrade(grade: Grade): LabPuzzle[] {
     }
   }
 
-  if (grade >= 7) {
+  if (grade >= 6) {
     const reactions: Array<Pick<ChemLabPuzzle, 'subtitle' | 'terms' | 'solution' | 'hint' | 'explanation'>> = [
       {
         subtitle: 'Balance Hydrogen + Oxygen to form Water',
@@ -103,15 +132,26 @@ export function labsForGrade(grade: Grade): LabPuzzle[] {
         hint: 'Put 2 in front of NH₃, then balance hydrogen.',
         explanation: '1 N₂ + 3 H₂ → 2 NH₃ balances nitrogen and hydrogen.',
       },
+      {
+        subtitle: 'Balance Magnesium + Oxygen to form Magnesium oxide',
+        terms: [
+          { formula: 'Mg', name: 'Magnesium', side: 'L', atoms: { Mg: 1 } },
+          { formula: 'O₂', name: 'Oxygen', side: 'L', atoms: { O: 2 } },
+          { formula: 'MgO', name: 'Magnesium oxide', side: 'R', atoms: { Mg: 1, O: 1 } },
+        ],
+        solution: [2, 1, 2],
+        hint: 'Put 2 in front of Mg and 2 in front of MgO.',
+        explanation: '2 Mg + 1 O₂ → 2 MgO balances magnesium and oxygen.',
+      },
     ];
-    for (let index = 0; index < 18; index += 1) {
+    for (let index = 0; index < 90; index += 1) {
       const reaction = reactions[index % reactions.length];
-      const id = `labgen-chem-${grade}-${index}`;
-      labs.push({
-        id,
+      const batch = Math.floor(index / reactions.length) + 1;
+      push({
+        id: `labgen-chem-${grade}-${index}`,
         kind: 'chem-balance',
         title: `Balance Bench ${index + 1}`,
-        subtitle: `${reaction.subtitle} · bench ${index + 1}`,
+        subtitle: `${reaction.subtitle} · Class ${grade} tray ${batch}`,
         grades: [grade, grade],
         boards: BOARDS,
         terms: reaction.terms,
@@ -123,4 +163,11 @@ export function labsForGrade(grade: Grade): LabPuzzle[] {
   }
 
   return labs;
+}
+
+/** Stored Neon labs when the bank is configured; otherwise the local generator. */
+export function labsForGrade(grade: Grade): LabPuzzle[] {
+  const stored = storedLabs.get(grade);
+  if (stored && stored.length > 0) return stored;
+  return generatedLabsForGrade(grade);
 }
