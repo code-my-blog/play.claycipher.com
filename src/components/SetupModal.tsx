@@ -26,7 +26,8 @@ import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
-import type { DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import type { GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { DifficultySlider } from './DifficultySlider';
 
 const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
@@ -60,12 +61,6 @@ const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 //   PlayerProgress.curriculumTracks?: Array<'cbse'|'icse'|'telangana'|'japan'|'china'|'singapore'>
 // BoardTrack can stay legacy ('combined'|'cbse'|'icse'|'telangana') because old saves keep progress.board.
 // japan/china/singapore live on curriculumTracks until BoardTrack grows.
-const DIFFICULTIES: { id: DifficultyId; label: string }[] = [
-  { id: 1, label: 'Easy' },
-  { id: 2, label: 'Medium' },
-  { id: 3, label: 'Challenge' },
-];
-
 export function SetupModal({
   initialTab,
   progress,
@@ -305,18 +300,13 @@ export function SetupModal({
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
                 After each answer, I make the next question harder or easier. If you change this, I start over from this point.
               </div>
-              <div className="difficulty-grid">
-                {DIFFICULTIES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`lab-pick-card ${progress.difficulty === item.id ? 'active' : ''}`}
-                    onClick={() => onUpdate({ difficulty: item.id, adaptiveLevels: {}, preferencesSet: true, preferencesCleared: false })}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <DifficultySlider
+                id="preferences-starting-difficulty"
+                value={progress.difficulty}
+                onChange={(difficulty) =>
+                  onUpdate({ difficulty, adaptiveLevels: {}, preferencesSet: true, preferencesCleared: false })
+                }
+              />
             </div>
 
             <div>

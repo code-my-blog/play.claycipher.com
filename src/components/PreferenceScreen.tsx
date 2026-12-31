@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ART } from '../assets/art';
 import { getSubjectsForGrade, SUBJECT_META } from '../engine/curriculum';
 import type { DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { DifficultySlider } from './DifficultySlider';
 
 interface PreferenceScreenProps {
   progress: PlayerProgress;
@@ -10,11 +11,6 @@ interface PreferenceScreenProps {
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const DIFFICULTIES: { id: DifficultyId; label: string; detail: string }[] = [
-  { id: 1, label: 'Easy', detail: "I'll start you with gentle warm-ups" },
-  { id: 2, label: 'Medium', detail: "I'll mix in questions that ask for a bit more thinking" },
-  { id: 3, label: 'Challenge', detail: "I'll start you with harder questions" },
-];
 
 export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
   const [grade, setGrade] = useState<Grade>(progress.grade);
@@ -111,19 +107,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
           <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
             This is only where we start. After each answer, I make the next question for that subject or concept harder or easier.
           </p>
-          <div className="difficulty-grid">
-            {DIFFICULTIES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`lab-pick-card ${difficulty === item.id ? 'active' : ''}`}
-                onClick={() => setDifficulty(item.id)}
-              >
-                <div style={{ fontWeight: 800 }}>{item.label}</div>
-                <div style={{ fontSize: '13px', opacity: 0.85, marginTop: 4 }}>{item.detail}</div>
-              </button>
-            ))}
-          </div>
+          <DifficultySlider value={difficulty} onChange={setDifficulty} id="first-visit-starting-difficulty" />
         </section>
 
         <section className="preference-block">

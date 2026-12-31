@@ -1,5 +1,5 @@
 import type { CurriculumMode, CurriculumTrackId, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
-import { applyAdaptiveResult } from './adaptive';
+import { applyAdaptiveResult, clampDifficulty } from './adaptive';
 import {
   ALL_INDIA_TRACKS,
   applyCurriculumSelection,
@@ -131,7 +131,7 @@ export function loadProgress(): PlayerProgress {
           ? false
           : (parsed.modeChosen ?? Boolean(parsed.preferencesSet ?? parsed.landingSeen)),
       focusSubjects: parsed.focusSubjects?.length ? parsed.focusSubjects : defaults.focusSubjects,
-      difficulty: parsed.difficulty ?? defaults.difficulty,
+      difficulty: clampDifficulty(Number(parsed.difficulty ?? defaults.difficulty)),
       negativeMarking: Boolean(parsed.negativeMarking),
       focusMode: Boolean(parsed.focusMode),
       timedSets: Boolean(parsed.timedSets),

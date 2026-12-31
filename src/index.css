@@ -1417,15 +1417,115 @@ button.achievements-stat {
   font-size: 16px;
 }
 
-.preference-chip-row,
-.difficulty-grid {
+.preference-chip-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.difficulty-grid .lab-pick-card {
-  flex: 1 1 160px;
+.difficulty-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px 0;
+}
+
+.difficulty-slider-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.difficulty-slider-input:focus-visible {
+  outline: 2px solid var(--c-blue);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.difficulty-slider-input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: linear-gradient(
+    to right,
+    var(--c-blue) 0%,
+    var(--c-blue) var(--difficulty-fill, 0%),
+    var(--bg-subtle) var(--difficulty-fill, 0%),
+    var(--bg-subtle) 100%
+  );
+}
+
+.difficulty-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  border: 2px solid var(--border-ink);
+  background: #fff;
+  box-shadow: 1px 1px 0 var(--border-ink);
+}
+
+.difficulty-slider-input::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-subtle);
+}
+
+.difficulty-slider-input::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--c-blue);
+}
+
+.difficulty-slider-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-ink);
+  background: #fff;
+  box-shadow: 1px 1px 0 var(--border-ink);
+}
+
+.difficulty-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.difficulty-slider-label {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.difficulty-slider-label:first-child {
+  text-align: left;
+}
+
+.difficulty-slider-label:nth-child(2) {
+  text-align: center;
+}
+
+.difficulty-slider-label:last-child {
+  text-align: right;
+}
+
+.difficulty-slider-label.active {
+  color: var(--text-main);
+  font-weight: 800;
 }
 
 .preference-start {
