@@ -9,6 +9,7 @@ import type {
   SentenceLabPuzzle,
   SetReviewItem,
 } from '../types/game';
+import { conceptsForQuestion } from './mastery';
 import { questionKey } from './questionPicker';
 
 export const MAX_COMPLETED_SETS = 40;
@@ -38,6 +39,9 @@ export function reviewFromQuestion(
     correctAnswer: question.options[question.correctIndex] ?? '',
     isCorrect: selectedIndex === question.correctIndex,
     practiceOnly,
+    subject: question.subject,
+    chapterId: question.chapterId,
+    conceptIds: conceptsForQuestion(question).map((concept) => concept.id),
   };
 }
 
@@ -92,7 +96,15 @@ export function reviewFromLabCheck(
     correctAnswer,
     isCorrect,
     practiceOnly,
+    subject: labSubject(puzzle),
   };
+}
+
+function labSubject(puzzle: LabPuzzle): SetReviewItem['subject'] {
+  if (puzzle.kind === 'chem-balance') return 'chemistry';
+  if (puzzle.kind === 'physics-force') return 'physics';
+  if (puzzle.kind === 'rupee-shop') return 'math';
+  return 'english';
 }
 
 export function labCorrectAnswer(puzzle: LabPuzzle): string {

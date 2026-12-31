@@ -163,8 +163,8 @@ export function rankHudLabel(progress: Pick<PlayerProgress, 'rankId' | 'rankSetP
 export function rankGrowthCopy(progress: Pick<PlayerProgress, 'rankId' | 'rankSetPercents'>): string {
   const ranks = rankProgress(progress);
   if (!ranks.next || !ranks.gradeNeeded) {
-    return `You are ${ranks.current.name}. Sets now have ${ranks.questionCount} questions. This is the top rank. Every class, lab, chapter, and boss stays open.`;
+    return `You're ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. This is my top rank. I still keep every class, lab, chapter, and boss open for you.`;
   }
-  const average = ranks.averageGrade ? ` Current average at this rank: ${ranks.averageGrade}.` : ' No sets cleared at this rank yet.';
-  return `You are ${ranks.current.name}. Sets now have ${ranks.questionCount} questions. Next rank is ${ranks.next.name}, with ${ranks.next.questionCount} questions. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded}. ${GRADE_BAND_COPY} Cleared so far: ${ranks.setsCleared} of ${ranks.setsRequired}.${average} Classes, labs, chapters, and bosses stay open. Scores keep adding up.`;
+  const average = ranks.averageGrade ? ` Your average at this rank is ${ranks.averageGrade}.` : ' You have not cleared a set at this rank yet.';
+  return `You're ${ranks.current.name}. I give you ${ranks.questionCount} questions in a set. Next I'll open ${ranks.next.name}, with ${ranks.next.questionCount} questions. Clear ${ranks.setsRequired} sets at ${ranks.current.name} with average grade ${ranks.gradeNeeded} and I'll raise your rank. ${GRADE_BAND_COPY} You've cleared ${ranks.setsCleared} of ${ranks.setsRequired}.${average} I keep every class, lab, chapter, and boss open. Your scores keep adding up.`;
 }

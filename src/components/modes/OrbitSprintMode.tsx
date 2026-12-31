@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Flame, Lightbulb, Shuffle } from 'lucide-react';
+import { ArrowRight, Flame, Lightbulb, Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
@@ -9,6 +9,7 @@ import { formatScore, type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
@@ -273,74 +274,30 @@ export function OrbitSprintMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.orbitBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Orbit Sprint</h1>
-          <p className="scene-banner-sub">Pick any planet level below or launch a Random Mix — every chapter is open</p>
+          <p className="scene-banner-sub">Tap Chapter to pick a station or a Random Mix. I keep every chapter open.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
 
       <div className="game-card-body">
-        <div className="sprint-grid">
-          {/* LEFT: ALL-OPEN ORBIT STEPPING-STONE PATH */}
-          <aside style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button
-              type="button"
-              className={`btn ${activeChapterId === null ? 'btn-accent' : ''}`}
-              onClick={() => startRound(null)}
-              style={{ width: '100%', justifyContent: 'space-between' }}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                <Shuffle size={16} /> Random Mix (All Subjects)
-              </span>
-              <span style={{ fontSize: '12px', opacity: 0.8 }}>PLAY</span>
-            </button>
+        <ChoiceToggle
+          id="chapter-toggle-btn"
+          label="Chapter"
+          valueLabel={activeChapter ? activeChapter.title : 'Random Mix'}
+          selectedId={activeChapterId ?? 'mix'}
+          options={[
+            { id: 'mix', label: 'Random Mix', detail: 'All subjects' },
+            ...chapters.map((chapter) => ({
+              id: chapter.id,
+              label: chapter.title,
+              detail: `${SUBJECT_META[chapter.subject].label}${completedChapters.includes(chapter.id) ? ' • done' : ''}${chapterScores[`chapter:${chapter.id}`] ? ` • ${formatScore(chapterScores[`chapter:${chapter.id}`])}` : ''}`,
+            })),
+          ]}
+          onSelect={(id) => startRound(id === 'mix' ? null : id)}
+        />
 
-            <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginTop: 4 }}>
-              Class {grade} Orbit Stations
-            </div>
-
-            {chapters.map((ch, i) => {
-              const isSelected = activeChapterId === ch.id;
-              const isCompleted = completedChapters.includes(ch.id);
-              const subMeta = SUBJECT_META[ch.subject];
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  className={`lab-pick-card ${isSelected ? 'active' : ''}`}
-                  onClick={() => startRound(ch.id)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 11 }}
-                >
-                  <div
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: '50%',
-                      border: '2px solid var(--border-ink)',
-                      background: isCompleted ? '#16a34a' : subMeta.colorToken,
-                      color: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 800,
-                      fontSize: '13px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {isCompleted ? <CheckCircle2 size={18} /> : `0${i + 1}`}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: '15px', lineHeight: 1.2 }}>{ch.title}</div>
-                    <div style={{ fontSize: '12px', opacity: 0.8 }}>
-                      {subMeta.label} • {ch.planetName}
-                      {chapterScores[`chapter:${ch.id}`] ? ` • ${formatScore(chapterScores[`chapter:${ch.id}`])}` : ''}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </aside>
-
-          {/* RIGHT: ACTIVE SPRINT STAGE */}
+        <div className="sprint-grid sprint-grid-single">
+          {/* ACTIVE SPRINT STAGE */}
           <div
             style={{
               padding: 18,

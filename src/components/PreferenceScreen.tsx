@@ -69,7 +69,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
             <p className="preference-kicker">Welcome, explorer</p>
             <h1 id="preference-title">Pick how you want to play</h1>
             <p className="preference-lead">
-              These choices help AstroBubby show the right questions first. Every class, lab, and boss stays open.
+              Pick what you want to see first, and I&apos;ll start with those questions. I still keep every class, lab, and boss open.
             </p>
           </div>
         </div>

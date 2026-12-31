@@ -9,6 +9,7 @@ import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
@@ -258,7 +259,7 @@ export function StarBridgeMode({
       setHeroHp((hp) => Math.max(15, hp - 15));
       setHeroShake(true);
       setTimeout(() => setHeroShake(false), 380);
-      setBattleLog(`${boss.name} blocked that move! Tip: ${currentQ.hint}`);
+      setBattleLog(`I blocked that! I'm still here. Try me again. Tip: ${currentQ.hint}`);
       window.setTimeout(() => advanceAfterHit(), 1400);
     }
   }
@@ -338,10 +339,13 @@ export function StarBridgeMode({
       {/* Battle Command Deck */}
       <div className="game-card-body">
         <section className="boss-intro" aria-label="What a boss fight is">
-          <p className="preference-kicker">Star Bridge challenge</p>
-          <h2>Boss fights are harder question challenges</h2>
+          <p className="preference-kicker">Star Bridge</p>
+          <h2>I&apos;m {boss.name}</h2>
           <p>
-            A boss is not a locked level. {BOSS_ROSTER.map((item) => item.name).join(' and ')} stay open, with no paywall. Answer questions to beat the boss in front of you. Each correct answer hits the shield. A miss keeps the fight open so you can try again.
+            Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. I stay open, and there is no paywall. {BOSS_ROSTER.filter((item) => item.id !== boss.id)
+              .map((item) => item.name)
+              .join(' and ')}{' '}
+            stays open too.
           </p>
           <div className="boss-shelf" aria-label="Bosses already beaten">
             {BOSS_ROSTER.map((item) => {
@@ -352,7 +356,7 @@ export function StarBridgeMode({
                   <div>
                     <strong>{item.name}</strong>
                     <span>{item.sector}</span>
-                    <span>{beaten ? 'Beaten. You can challenge again anytime.' : 'Open now. Beat this boss by answering questions.'}</span>
+                    <span>{beaten ? "You beat me. I'm still here if you want another try." : "I'm open now. Hit my shield with a correct answer."}</span>
                   </div>
                 </article>
               );
@@ -360,41 +364,30 @@ export function StarBridgeMode({
           </div>
         </section>
 
-        {/* Open Boss & Subject Selectors */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {BOSS_ROSTER.map((b, i) => (
-              <button
-                key={b.id}
-                type="button"
-                className={`btn btn-sm ${bossIdx === i ? 'btn-accent' : ''}`}
-                onClick={() => initBattle(i, subjectFilter)}
-              >
-                {defeatedBosses.includes(b.id) ? '★ ' : ''}
-                {b.name}
-              </button>
-            ))}
-          </div>
-
-          <div className="subject-strip" style={{ marginBottom: 0 }}>
-            <button
-              type="button"
-              className={`subject-chip ${subjectFilter === 'all' ? 'active' : ''}`}
-              onClick={() => initBattle(bossIdx, 'all')}
-            >
-              Random Mix
-            </button>
-            {availableSubjects.map((sub) => (
-              <button
-                key={sub}
-                type="button"
-                className={`subject-chip ${subjectFilter === sub ? 'active' : ''}`}
-                onClick={() => initBattle(bossIdx, sub)}
-              >
-                {SUBJECT_META[sub].shortLabel}
-              </button>
-            ))}
-          </div>
+        <div className="play-toggle-row" style={{ marginBottom: 14 }}>
+          <ChoiceToggle
+            id="boss-toggle-btn"
+            label="Boss"
+            valueLabel={boss.name}
+            selectedId={boss.id}
+            options={BOSS_ROSTER.map((item) => ({
+              id: item.id,
+              label: item.name,
+              detail: defeatedBosses.includes(item.id) ? 'You beat me. Try me again.' : "I'm open now",
+            }))}
+            onSelect={(id) => initBattle(BOSS_ROSTER.findIndex((item) => item.id === id), subjectFilter)}
+          />
+          <ChoiceToggle
+            id="bridge-subject-toggle-btn"
+            label="Subject"
+            valueLabel={subjectFilter === 'all' ? 'Random Mix' : SUBJECT_META[subjectFilter].label}
+            selectedId={subjectFilter}
+            options={[
+              { id: 'all', label: 'Random Mix' },
+              ...availableSubjects.map((sub) => ({ id: sub, label: SUBJECT_META[sub].label })),
+            ]}
+            onSelect={(id) => initBattle(bossIdx, id as SubjectId | 'all')}
+          />
         </div>
 
         {/* Battle Log */}
@@ -410,7 +403,7 @@ export function StarBridgeMode({
           <div className="boss-victory">
             <p className="preference-kicker">Victory</p>
             <h2>{boss.name} is beaten</h2>
-            <p>{boss.victoryLine} You did it by answering questions. This boss stays open if you want a rematch.</p>
+            <p>{boss.victoryLine} I stay open if you want a rematch.</p>
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}

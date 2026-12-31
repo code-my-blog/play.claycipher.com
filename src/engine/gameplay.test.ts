@@ -141,6 +141,7 @@ describe('AstroBubby hard scoring and retakes', () => {
     expect(reset.difficulty).toBe(1);
     expect(reset.negativeMarking).toBe(false);
     expect(reset.timedSets).toBe(false);
+    expect(reset.modeChosen).toBe(false);
     expect(reset.focusSubjects).toEqual(['math', 'science', 'english']);
     expect(reset.overallScore.correct).toBe(1);
     expect(reset.mastery['kinetic-energy']?.correct).toBeGreaterThan(0);

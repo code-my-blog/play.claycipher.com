@@ -1,4 +1,4 @@
-import { Check, Cloud, CloudOff, Copy, LogOut, RotateCcw, Upload, X } from 'lucide-react';
+import { BookOpen, Check, Cloud, CloudOff, Compass, Copy, FlaskConical, GraduationCap, LogOut, RotateCcw, Swords, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import {
   deleteCloudAccount,
@@ -14,10 +14,18 @@ import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
-import type { BoardTrack, DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import type { BoardTrack, DifficultyId, GameModeId, Grade, PlayerProgress, SubjectId } from '../types/game';
+
+const SETTINGS_MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
+  { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
+  { id: 'sprint', label: 'Orbit Sprint', icon: Compass },
+  { id: 'bridge', label: 'Star Bridge', icon: Swords },
+  { id: 'revise', label: 'Revise', icon: BookOpen },
+  { id: 'exam', label: 'Exam Prep', icon: GraduationCap },
+];
 
 interface SetupModalProps {
-  initialTab: 'profile' | 'class' | 'stats';
+  initialTab: 'preferences' | 'settings';
   progress: PlayerProgress;
   cloudConfigured: boolean;
   cloudUser: CloudUser | null;
@@ -55,7 +63,7 @@ export function SetupModal({
   onClose,
   onOpenPrivacy,
 }: SetupModalProps) {
-  const [tab, setTab] = useState<'profile' | 'class' | 'stats'>(initialTab);
+  const [tab, setTab] = useState<'preferences' | 'settings'>(initialTab);
   const [nameInput, setNameInput] = useState(progress.playerName);
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [username, setUsername] = useState('');
@@ -185,7 +193,7 @@ export function SetupModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="AstroBubby Settings">
       <div className="modal-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: '20px' }}>AstroBubby Setup</h2>
+          <h2 style={{ margin: 0, fontSize: '20px' }}>{tab === 'preferences' ? 'Preferences' : 'Settings'}</h2>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close settings">
             <X size={16} />
           </button>
@@ -195,29 +203,22 @@ export function SetupModal({
         <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
           <button
             type="button"
-            className={`btn btn-sm ${tab === 'class' ? 'btn-active' : ''}`}
-            onClick={() => setTab('class')}
+            className={`btn btn-sm ${tab === 'preferences' ? 'btn-active' : ''}`}
+            onClick={() => setTab('preferences')}
           >
-            Class &amp; Track
+            Preferences
           </button>
           <button
             type="button"
-            className={`btn btn-sm ${tab === 'profile' ? 'btn-active' : ''}`}
-            onClick={() => setTab('profile')}
+            className={`btn btn-sm ${tab === 'settings' ? 'btn-active' : ''}`}
+            onClick={() => setTab('settings')}
           >
-            Account &amp; Save State
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${tab === 'stats' ? 'btn-active' : ''}`}
-            onClick={() => setTab('stats')}
-          >
-            Progress
+            Settings
           </button>
         </div>
 
         {/* TAB 1: CLASS & SYLLABUS TRACK (quietly under the hood) */}
-        {tab === 'class' && (
+        {tab === 'preferences' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
@@ -287,7 +288,7 @@ export function SetupModal({
             <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Focus mode</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Hide the game panel so the quiz has the whole screen. Turn it off here to see score, bosses, and the last finished set again.
+                Hide the game panel, and I&apos;ll give the quiz the whole screen. Turn it back on here to see your score, bosses, and last finished set.
               </div>
               <div className="preference-chip-row">
                 <button
@@ -372,6 +373,35 @@ export function SetupModal({
               </div>
             </div>
 
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 18 }}>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Switch mode</div>
+              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                You can also switch modes with the Mode button. I keep every mode open.
+              </p>
+              <div className="settings-mode-grid">
+                {SETTINGS_MODES.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    id={`settings-mode-${id}`}
+                    type="button"
+                    className={`btn ${progress.mode === id ? 'btn-active' : ''}`}
+                    onClick={() => {
+                      onUpdate({ mode: id, modeChosen: true });
+                      onClose();
+                    }}
+                  >
+                    <Icon size={16} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="settings-confirm-card">
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
@@ -396,7 +426,7 @@ export function SetupModal({
         )}
 
         {/* TAB 2: OPTIONAL ACCOUNT / SAVE STATE */}
-        {tab === 'profile' && (
+        {tab === 'settings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="feedback-banner" style={{ marginTop: 0 }}>
               <strong>100% Free Open Play:</strong> Anyone can play every class, lab, and boss at random without signing
@@ -605,7 +635,7 @@ export function SetupModal({
         )}
 
         {/* TAB 3: PROGRESS OVERVIEW */}
-        {tab === 'stats' && (
+        {tab === 'settings' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>

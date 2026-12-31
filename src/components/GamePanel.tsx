@@ -52,14 +52,14 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
 
       <section>
         <h3>Bosses</h3>
-        <p>A boss is a harder question challenge, not a locked level. Both stay open.</p>
+        <p>Hit our shields with a correct answer. Miss, and we&apos;re still here. Try us again. We both stay open, with no paywall.</p>
         <ul className="game-panel-bosses">
           {BOSS_ROSTER.map((boss) => {
             const won = progress.defeatedBosses.includes(boss.id);
             return (
               <li key={boss.id} className={won ? 'beaten' : ''}>
                 <strong>{boss.name}</strong>
-                <span>{won ? 'Beaten' : 'Open to challenge'}</span>
+                <span>{won ? 'You beat me' : 'Try me'}</span>
               </li>
             );
           })}
@@ -82,7 +82,7 @@ export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
             </button>
           </>
         ) : (
-          <p className="game-panel-note">Finish a lab or question set to save it here.</p>
+          <p className="game-panel-note">Finish a lab or question set, and I&apos;ll save it here.</p>
         )}
       </section>
     </aside>

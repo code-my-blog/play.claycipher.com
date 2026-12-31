@@ -9,6 +9,7 @@ import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
@@ -279,124 +280,87 @@ export function RevisionMode({
             <p className="preference-kicker">{path === 'exam' ? 'Test prep' : 'Revise again'}</p>
             <h2 style={{ margin: '4px 0 6px' }}>{path === 'exam' ? 'Prepare for a test or exam' : 'Revise a subject, chapter, or concept'}</h2>
             <p className="preference-lead" style={{ margin: 0 }}>
-              Every subject, chapter, and concept stays open. Revision prefers questions you have not seen yet. Scores still add up.
+              Pick any subject, chapter, or concept. I&apos;ll look for questions you have not seen yet. Your scores still add up.
             </p>
           </div>
 
-          <section className="preference-block">
-            <h3>Class</h3>
-            <div className="grade-grid">
-              {GRADES.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={`grade-btn ${sessionGrade === item ? 'active' : ''}`}
-                  onClick={() => {
-                    setSessionGrade(item);
-                    setChapterId(null);
-                    setExamSubjects(getSubjectsForGrade(item));
-                    setSubject(getSubjectsForGrade(item)[0]);
-                  }}
-                >
-                  Class {item}
-                </button>
-              ))}
-            </div>
-          </section>
+          <ChoiceToggle
+            id="revise-class-toggle-btn"
+            label="Class"
+            valueLabel={`Class ${sessionGrade}`}
+            selectedId={String(sessionGrade)}
+            options={GRADES.map((item) => ({ id: String(item), label: `Class ${item}` }))}
+            onSelect={(id) => {
+              const item = Number(id) as Grade;
+              setSessionGrade(item);
+              setChapterId(null);
+              setExamSubjects(getSubjectsForGrade(item));
+              setSubject(getSubjectsForGrade(item)[0]);
+            }}
+          />
 
           {path === 'topic' ? (
             <>
-              <section className="preference-block">
-                <h3>Revise by</h3>
-                <div className="preference-chip-row">
-                  {([
-                    ['subject', 'Subject'],
-                    ['chapter', 'Chapter'],
-                    ['concept', 'Concept'],
-                  ] as const).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`subject-chip ${topicKind === id ? 'active' : ''}`}
-                      onClick={() => setTopicKind(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </section>
+              <ChoiceToggle
+                id="revise-kind-toggle-btn"
+                label="Revise by"
+                valueLabel={topicKind === 'subject' ? 'Subject' : topicKind === 'chapter' ? 'Chapter' : 'Concept'}
+                selectedId={topicKind}
+                options={[
+                  { id: 'subject', label: 'Subject' },
+                  { id: 'chapter', label: 'Chapter' },
+                  { id: 'concept', label: 'Concept' },
+                ]}
+                onSelect={(id) => setTopicKind(id as TopicKind)}
+              />
 
               {topicKind === 'subject' && (
-                <section className="preference-block">
-                  <h3>Subject</h3>
-                  <div className="preference-chip-row">
-                    {subjectsForGrade.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        className={`subject-chip ${subject === item ? 'active' : ''}`}
-                        onClick={() => setSubject(item)}
-                      >
-                        {SUBJECT_META[item].label}
-                      </button>
-                    ))}
-                  </div>
-                </section>
+                <ChoiceToggle
+                  id="revise-subject-toggle-btn"
+                  label="Subject"
+                  valueLabel={SUBJECT_META[subject].label}
+                  selectedId={subject}
+                  options={subjectsForGrade.map((item) => ({ id: item, label: SUBJECT_META[item].label }))}
+                  onSelect={(id) => setSubject(id as SubjectId)}
+                />
               )}
 
               {topicKind === 'chapter' && (
-                <section className="preference-block">
-                  <h3>Chapter</h3>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {chapters.map((chapter) => (
-                      <button
-                        key={chapter.id}
-                        type="button"
-                        className={`lab-pick-card ${chapterId === chapter.id ? 'active' : ''}`}
-                        onClick={() => setChapterId(chapter.id)}
-                      >
-                        <div style={{ fontWeight: 800 }}>{chapter.title}</div>
-                        <div style={{ fontSize: '13px', opacity: 0.8 }}>{SUBJECT_META[chapter.subject].label}</div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
+                <ChoiceToggle
+                  id="revise-chapter-toggle-btn"
+                  label="Chapter"
+                  valueLabel={chapters.find((chapter) => chapter.id === chapterId)?.title ?? 'Choose a chapter'}
+                  selectedId={chapterId}
+                  options={chapters.map((chapter) => ({
+                    id: chapter.id,
+                    label: chapter.title,
+                    detail: SUBJECT_META[chapter.subject].label,
+                  }))}
+                  onSelect={setChapterId}
+                />
               )}
 
               {topicKind === 'concept' && (
-                <section className="preference-block">
-                  <h3>Concept</h3>
-                  <div className="preference-chip-row">
-                    {concepts.map((concept) => (
-                      <button
-                        key={concept.id}
-                        type="button"
-                        className={`subject-chip ${conceptId === concept.id ? 'active' : ''}`}
-                        onClick={() => setConceptId(concept.id)}
-                      >
-                        {concept.label}
-                      </button>
-                    ))}
-                  </div>
-                </section>
+                <ChoiceToggle
+                  id="revise-concept-toggle-btn"
+                  label="Concept"
+                  valueLabel={concepts.find((concept) => concept.id === conceptId)?.label ?? 'Choose a concept'}
+                  selectedId={conceptId}
+                  options={concepts.map((concept) => ({ id: concept.id, label: concept.label }))}
+                  onSelect={setConceptId}
+                />
               )}
             </>
           ) : (
-            <section className="preference-block">
-              <h3>Subjects for this exam set</h3>
-              <div className="preference-chip-row">
-                {subjectsForGrade.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className={`subject-chip ${examSubjects.includes(item) ? 'active' : ''}`}
-                    onClick={() => toggleExamSubject(item)}
-                  >
-                    {SUBJECT_META[item].label}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <ChoiceToggle
+              id="exam-subject-toggle-btn"
+              label="Subjects"
+              valueLabel={examSubjects.map((item) => SUBJECT_META[item].shortLabel).join(', ') || 'Choose subjects'}
+              multiple
+              selectedIds={examSubjects}
+              options={subjectsForGrade.map((item) => ({ id: item, label: SUBJECT_META[item].label }))}
+              onSelect={(id) => toggleExamSubject(id as SubjectId)}
+            />
           )}
 
           <button

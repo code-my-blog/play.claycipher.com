@@ -6,7 +6,9 @@ import type { GameModeId, PlayerProgress } from '../types/game';
 
 interface TopHudProps {
   progress: PlayerProgress;
-  onOpenSettings: (tab?: 'profile' | 'class' | 'stats') => void;
+  onOpenSettings: (tab?: 'preferences' | 'settings') => void;
+  onOpenPreferences: () => void;
+  onOpenAchievements: () => void;
 }
 
 const MODE_TITLES: Record<GameModeId, string> = {
@@ -17,7 +19,7 @@ const MODE_TITLES: Record<GameModeId, string> = {
   exam: 'Exam Prep',
 };
 
-export function TopHud({ progress, onOpenSettings }: TopHudProps) {
+export function TopHud({ progress, onOpenSettings, onOpenPreferences, onOpenAchievements }: TopHudProps) {
   const { level } = getLevelFromXp(progress.xp);
   const isGuest = !progress.onboarded || progress.playerName === 'Astro Explorer';
 
@@ -28,8 +30,8 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
           id="hud-brand-btn"
           type="button"
           className="brand-btn"
-          onClick={() => onOpenSettings('class')}
-          title="Change Class or Settings"
+          onClick={onOpenPreferences}
+          title="Open preferences"
         >
           <img src={ART.hero} alt="AstroBubby" className="brand-avatar" />
           <div>
@@ -44,19 +46,19 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
         </button>
 
         <div className="hud-stats">
-          <span className="stat-chip accent" title="Stars earned">
+          <button id="hud-stars-btn" type="button" className="stat-chip accent" title="Stars and progress" onClick={onOpenAchievements}>
             <Star size={14} fill="currentColor" /> {progress.stars}
-          </span>
-          <span className="stat-chip" title="Current streak">
+          </button>
+          <button id="hud-streak-btn" type="button" className="stat-chip" title="Streak and progress" onClick={onOpenAchievements}>
             <Flame size={14} color="#ff4d4f" fill="#ff4d4f" /> {progress.streak}
-          </span>
-          <span className="stat-chip fire-chip" title="Fire meter">
+          </button>
+          <button id="hud-fire-btn" type="button" className="stat-chip fire-chip" title="Fire and progress" onClick={onOpenAchievements}>
             <span className="fire-meter" aria-hidden="true">
               <span className="fire-meter-fill" style={{ width: `${Math.max(0, Math.min(100, progress.fire ?? 0))}%` }} />
             </span>
             {progress.fire ?? 0}
-          </span>
-          <button type="button" className="stat-chip" title="Overall score" onClick={() => onOpenSettings('stats')}>
+          </button>
+          <button id="hud-score-btn" type="button" className="stat-chip" title="Score and progress" onClick={onOpenAchievements}>
             <Trophy size={14} color="#0057ff" /> {progress.overallScore?.points ?? progress.overallScore?.correct ?? progress.totalCorrect}
           </button>
 
@@ -64,7 +66,7 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
             id="hud-save-account-btn"
             type="button"
             className="btn btn-sm btn-blue"
-            onClick={() => onOpenSettings('profile')}
+            onClick={() => onOpenSettings('settings')}
           >
             <Save size={14} />
             <span>{isGuest ? 'Save Progress' : progress.playerName}</span>
@@ -74,8 +76,8 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
             id="hud-settings-btn"
             type="button"
             className="btn btn-sm"
-            onClick={() => onOpenSettings('class')}
-            aria-label="Open settings and class selector"
+            onClick={() => onOpenSettings('settings')}
+            aria-label="Open settings"
           >
             <Settings size={15} />
           </button>

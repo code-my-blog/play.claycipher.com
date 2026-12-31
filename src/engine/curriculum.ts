@@ -198,8 +198,8 @@ export const BOSS_ROSTER: BossProfile[] = [
     sector: 'Lunar Observatory Bridge',
     sprite: ART.bossGuardian,
     maxHp: 90,
-    taunt: 'Solve my forces and numbers to cross the Star Bridge!',
-    victoryLine: 'Gears unlocked! AstroBubby has cleared the Observatory Bridge!',
+    taunt: 'Solve my forces and numbers and you can cross my Star Bridge!',
+    victoryLine: 'You beat my gears. You cleared my Observatory Bridge!',
     subjects: ['math', 'physics', 'science'],
   },
   {
@@ -208,8 +208,8 @@ export const BOSS_ROSTER: BossProfile[] = [
     sector: 'Spectrum Core Deck',
     sprite: ART.bossPrism,
     maxHp: 120,
-    taunt: 'Master reactions, optics, and words to break my crystal shield!',
-    victoryLine: 'Prism aligned! You earned the Spectrum Star!',
+    taunt: 'Hit my reactions, optics, and words, and you can break my crystal shield!',
+    victoryLine: 'You lined up my prism. You earned my Spectrum Star!',
     subjects: ['chemistry', 'physics', 'biology', 'english', 'science'],
   },
 ];

@@ -47,6 +47,7 @@ export function createDefaultProgress(): PlayerProgress {
     landingSeen: false,
     preferencesSet: false,
     preferencesCleared: false,
+    modeChosen: false,
     focusSubjects: ['math', 'science', 'english'],
     difficulty: 1,
     negativeMarking: false,
@@ -82,6 +83,10 @@ export function loadProgress(): PlayerProgress {
       preferencesSet:
         parsed.preferencesCleared && parsed.preferencesSet !== true ? false : (parsed.preferencesSet ?? true),
       preferencesCleared: Boolean(parsed.preferencesCleared) && parsed.preferencesSet !== true,
+      modeChosen:
+        parsed.preferencesCleared && parsed.preferencesSet !== true
+          ? false
+          : (parsed.modeChosen ?? Boolean(parsed.preferencesSet ?? parsed.landingSeen)),
       focusSubjects: parsed.focusSubjects?.length ? parsed.focusSubjects : defaults.focusSubjects,
       difficulty: parsed.difficulty ?? defaults.difficulty,
       negativeMarking: Boolean(parsed.negativeMarking),
@@ -146,6 +151,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     adaptiveLevels: {},
     preferencesSet: false,
     preferencesCleared: true,
+    modeChosen: false,
     landingSeen: true,
   };
 }
@@ -307,6 +313,10 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
     completedSets: mergeCompletedSets(local.completedSets, remote.completedSets),
     ...mergeRankState(normalizeRankState(local), remote),
     ...mergedPreferences(local, remote),
+    modeChosen:
+      Boolean(local.preferencesCleared) && !local.preferencesSet
+        ? false
+        : Boolean(local.modeChosen || remote.modeChosen),
   };
 }
 

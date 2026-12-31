@@ -120,6 +120,9 @@ export interface SetReviewItem {
   correctAnswer: string;
   isCorrect: boolean;
   practiceOnly?: boolean;
+  subject?: SubjectId;
+  chapterId?: string;
+  conceptIds?: string[];
 }
 
 export interface CompletedSet {
@@ -165,6 +168,7 @@ export interface PlayerProgress {
   landingSeen: boolean;
   preferencesSet: boolean;
   preferencesCleared: boolean;
+  modeChosen: boolean;
   focusSubjects: SubjectId[];
   difficulty: DifficultyId;
   negativeMarking: boolean;

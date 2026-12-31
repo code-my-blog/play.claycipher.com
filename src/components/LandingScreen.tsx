@@ -52,7 +52,7 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <p className="preference-kicker">ClayCipher Games</p>
             <h1 id="landing-title">AstroBubby</h1>
             <p className="preference-lead">
-              Free Math, Science, Physics, Chemistry, Biology, and English play for Classes 1–12. Open any lab, orbit, or boss. Nothing is locked behind a purchase.
+              I&apos;m AstroBubby. Play Math, Science, Physics, Chemistry, Biology, and English with me in Classes 1–12. Open any lab, orbit, or boss. I don&apos;t lock anything behind a purchase.
             </p>
           </div>
         </div>
@@ -68,15 +68,15 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
 
         <section className="landing-section">
           <h2>
-            <Swords size={18} /> What is a boss fight?
+            <Swords size={18} /> Who are the bosses?
           </h2>
           <p>
-            In Star Bridge, a boss is a harder question challenge. It is not a locked level. {BOSS_ROSTER.map((boss) => boss.name).join(' and ')} are both open from the start. You beat a boss by answering questions. A correct answer lowers the boss shield. A miss does not lock the fight or hide any subject.
+            Come to Star Bridge. Hit a shield with a correct answer. Miss, and the boss is still there. Try again. Both bosses stay open from the start, and neither sits behind a paywall.
           </p>
           <ul className="landing-list">
             {BOSS_ROSTER.map((boss) => (
               <li key={boss.id}>
-                <strong>{boss.name}</strong> waits on {boss.sector}. {boss.taunt}
+                I&apos;m {boss.name}. I wait on {boss.sector}. Hit my shield with a correct answer. Miss, and I&apos;m still here. Try me again. {boss.taunt}
               </li>
             ))}
           </ul>
@@ -92,8 +92,8 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <li>No real name is required. A nickname is enough if you choose to save.</li>
             <li>A parent email is optional and never required to play.</li>
             <li>Guest progress stays on this device unless you sign in to save it.</li>
-            <li>Every class, lab, chapter, and boss stays open.</li>
-            <li>New players start at Spark with 5 questions in a set. Comet opens at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Classes, labs, chapters, and bosses stay open. Scores keep adding up.</li>
+            <li>I keep every class, lab, chapter, and boss open.</li>
+            <li>You start at Spark with 5 questions in a set. I open Comet at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. I still keep every class, lab, chapter, and boss open. Your scores keep adding up.</li>
           </ul>
           <p className="landing-note">
             Read the full{' '}

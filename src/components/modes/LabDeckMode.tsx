@@ -1,4 +1,4 @@
-import { CheckCircle2, Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
+import { Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { LAB_PUZZLES } from '../../engine/questionBank';
@@ -24,6 +24,7 @@ import type {
   SetReviewItem,
   SubjectId,
 } from '../../types/game';
+import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { SetTimer } from '../SetTimer';
@@ -112,33 +113,24 @@ export function LabDeckMode({
       <div className="scene-banner" style={{ backgroundImage: `url(${ART.labBg})` }}>
         <div className="scene-banner-content">
           <h1 className="scene-banner-title">Lab Deck</h1>
-          <p className="scene-banner-sub">Hands-on reactions, forces, coins &amp; word puzzles — pick any station</p>
+          <p className="scene-banner-sub">I have reactions, forces, coins, and word puzzles ready. Tap Lab when you want a different station.</p>
         </div>
         <img src={ART.hero} alt="AstroBubby" className="scene-mascot-peek" />
       </div>
 
       <div className="game-card-body">
-        {/* All Labs Open Picker */}
-        <div className="lab-selector-grid">
-          {orderedLabs.map((lab) => {
-            const done = completedLabs.includes(lab.id);
-            const meta = LAB_KIND_LABELS[lab.kind];
-            return (
-              <button
-                key={lab.id}
-                type="button"
-                className={`lab-pick-card ${lab.id === activeLab.id ? 'active' : ''}`}
-                onClick={() => chooseLab(lab.id)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: 800, opacity: 0.85 }}>
-                  <span>{meta.tag}</span>
-                  {done && <CheckCircle2 size={14} color="#16a34a" />}
-                </div>
-                <div style={{ fontWeight: 800, fontSize: '15px', marginTop: 3 }}>{lab.title}</div>
-              </button>
-            );
-          })}
-        </div>
+        <ChoiceToggle
+          id="lab-toggle-btn"
+          label="Lab"
+          valueLabel={activeLab.title}
+          selectedId={activeLab.id}
+          options={orderedLabs.map((lab) => ({
+            id: lab.id,
+            label: lab.title,
+            detail: `${LAB_KIND_LABELS[lab.kind].tag}${completedLabs.includes(lab.id) ? ' • done' : ''}`,
+          }))}
+          onSelect={chooseLab}
+        />
 
         {!finishedSet && (
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

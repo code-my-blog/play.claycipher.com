@@ -1,9 +1,11 @@
-import { BookOpen, Compass, FlaskConical, GraduationCap, Palette, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { AchievementsScreen } from './components/AchievementsScreen';
 import { EndOfSetScreen } from './components/EndOfSetScreen';
 import { GamePanel } from './components/GamePanel';
 import { formatScore } from './engine/scoring';
 import { LandingScreen } from './components/LandingScreen';
+import { ModePickScreen } from './components/ModePickScreen';
+import { PlayMenu } from './components/PlayMenu';
 import { PreferenceScreen } from './components/PreferenceScreen';
 import { PrivacyScreen } from './components/PrivacyScreen';
 import { SetupModal } from './components/SetupModal';
@@ -34,15 +36,7 @@ import {
 } from './engine/storage';
 import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
 import { appendCompletedSet } from './engine/setHistory';
-import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId, ThemeId } from './types/game';
-
-const MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
-  { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
-  { id: 'sprint', label: 'Orbit Sprint', icon: Compass },
-  { id: 'bridge', label: 'Star Bridge', icon: Swords },
-  { id: 'revise', label: 'Revise', icon: BookOpen },
-  { id: 'exam', label: 'Exam Prep', icon: GraduationCap },
-];
+import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId } from './types/game';
 
 function isNativeApp(): boolean {
   const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -54,26 +48,17 @@ function isCompactPlayLayout(): boolean {
   return isNativeApp() || window.matchMedia('(max-width: 980px)').matches;
 }
 
-const THEMES: { id: ThemeId; label: string }[] = [
-  { id: 'cosmic', label: 'Cosmic' },
-  { id: 'toybox', label: 'Toybox' },
-  { id: 'pixel', label: 'Pixel' },
-];
-
 export function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
-  const [modalTab, setModalTab] = useState<'profile' | 'class' | 'stats' | null>(null);
+  const [modalTab, setModalTab] = useState<'preferences' | 'settings' | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [historySetId, setHistorySetId] = useState<string | null>(null);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [compactLayout, setCompactLayout] = useState(() => isCompactPlayLayout());
   const [cloudConfigured, setCloudConfigured] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const syncTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    document.getElementById(`mode-tab-${progress.mode}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  }, [progress.mode]);
 
   useEffect(() => {
     const update = () => setCompactLayout(isCompactPlayLayout());
@@ -275,8 +260,18 @@ export function App() {
       {progress.landingSeen && !progress.preferencesSet && (
         <PreferenceScreen progress={progress} onSave={handlePreferenceSave} />
       )}
+      {progress.landingSeen && progress.preferencesSet && !progress.modeChosen && (
+        <ModePickScreen
+          onPick={(mode) => updateProgress({ mode, modeChosen: true })}
+        />
+      )}
       {privacyOpen && <PrivacyScreen onClose={() => setPrivacyOpen(false)} />}
-      <TopHud progress={progress} onOpenSettings={(tab = 'class') => setModalTab(tab)} />
+      <TopHud
+        progress={progress}
+        onOpenSettings={(tab = 'settings') => setModalTab(tab)}
+        onOpenPreferences={() => setModalTab('preferences')}
+        onOpenAchievements={() => setAchievementsOpen(true)}
+      />
 
       {!progress.focusMode && compactLayout && (
         <button
@@ -290,41 +285,12 @@ export function App() {
 
       <div className={`play-layout ${progress.focusMode || compactLayout ? 'play-layout-single' : ''}`}>
       <main className="container">
-        <section className="control-ribbon" aria-label="Choose gameplay style and visual theme">
-          <div className="mode-tabs" role="tablist">
-            {MODES.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                id={`mode-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-selected={progress.mode === id}
-                className={`btn ${progress.mode === id ? 'btn-active' : ''}`}
-                onClick={() => updateProgress({ mode: id })}
-              >
-                <Icon size={16} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="theme-pills" aria-label="Switch visual theme">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '13px', fontWeight: 800, opacity: 0.85, marginRight: 2 }}>
-              <Palette size={14} /> Theme:
-            </span>
-            {THEMES.map((t) => (
-              <button
-                key={t.id}
-                id={`theme-btn-${t.id}`}
-                type="button"
-                className={`btn btn-sm ${progress.theme === t.id ? 'btn-blue' : ''}`}
-                onClick={() => updateProgress({ theme: t.id })}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </section>
+        <PlayMenu
+          mode={progress.mode}
+          theme={progress.theme}
+          onMode={(mode) => updateProgress({ mode, modeChosen: true })}
+          onTheme={(theme) => updateProgress({ theme })}
+        />
 
         {progress.mode === 'lab' && (
           <LabDeckMode
@@ -438,6 +404,8 @@ export function App() {
           onOpenPrivacy={() => setPrivacyOpen(true)}
         />
       )}
+
+      {achievementsOpen && <AchievementsScreen progress={progress} onClose={() => setAchievementsOpen(false)} />}
 
       {historySet && (
         <div className="preference-screen set-history-overlay" role="dialog" aria-modal="true" aria-label="Saved set review">
