@@ -212,16 +212,15 @@ export function SetupModal({
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="AstroBubby Settings">
-      <div className="modal-panel">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: '20px' }}>{tab === 'preferences' ? 'Preferences' : 'Settings'}</h2>
+      <div className={`modal-panel ${tab === 'preferences' ? 'modal-panel-prefs' : ''}`}>
+        <div className="pref-modal-head">
+          <h2>{tab === 'preferences' ? 'Preferences' : 'Settings'}</h2>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close settings">
             <X size={16} />
           </button>
         </div>
 
-        {/* Tabs */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
+        <div className="pref-modal-tabs">
           <button
             type="button"
             className={`btn btn-sm ${tab === 'preferences' ? 'btn-active' : ''}`}
@@ -238,33 +237,58 @@ export function SetupModal({
           </button>
         </div>
 
-        {/* TAB 1: CLASS & SYLLABUS TRACK (quietly under the hood) */}
         {tab === 'preferences' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
-                Pick any class. I keep them all open, and you can switch anytime.
-              </div>
-              <div className="grade-grid">
+          <div className="pref-sheet">
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Class</span>
+              <div className="pref-grade-row" role="group" aria-label="Class">
                 {GRADES.map((g) => (
                   <button
                     key={g}
                     type="button"
-                    className={`grade-btn ${progress.grade === g ? 'active' : ''}`}
+                    className={`pref-grade-btn ${progress.grade === g ? 'active' : ''}`}
+                    aria-label={`Class ${g}`}
+                    aria-pressed={progress.grade === g}
                     onClick={() => onUpdate({ grade: g, preferencesSet: true, preferencesCleared: false })}
                   >
-                    Class {g}
+                    {g}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>How long should a set be?</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                A short set is 15 to 20 questions for my rank. I can also play 50, 100, or keep going until I tap Stop. This works in Lab Deck, Orbit Sprint, Star Bridge, Revise, and Exam Prep.
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Subjects</span>
+              <div className="preference-chip-row pref-chip-row">
+                {getSubjectsForGrade(progress.grade).map((subject) => {
+                  const active = progress.focusSubjects.includes(subject);
+                  return (
+                    <button
+                      key={subject}
+                      type="button"
+                      className={`subject-chip ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      onClick={() => {
+                        const next = active
+                          ? progress.focusSubjects.filter((item) => item !== subject)
+                          : [...progress.focusSubjects, subject];
+                        onUpdate({
+                          focusSubjects: next.length > 0 ? next : progress.focusSubjects,
+                          preferencesSet: true,
+                          preferencesCleared: false,
+                        });
+                      }}
+                    >
+                      {SUBJECT_META[subject].shortLabel}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="preference-chip-row">
+            </div>
+
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Length</span>
+              <div className="preference-chip-row pref-chip-row">
                 {SESSION_LENGTH_OPTIONS.map((item) => (
                   <button
                     key={item.id}
@@ -278,39 +302,8 @@ export function SetupModal({
               </div>
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Subjects I should start with</div>
-              <div className="preference-chip-row">
-                {getSubjectsForGrade(progress.grade).map((subject) => {
-                  const active = progress.focusSubjects.includes(subject);
-                  return (
-                    <button
-                      key={subject}
-                      type="button"
-                      className={`subject-chip ${active ? 'active' : ''}`}
-                      onClick={() => {
-                        const next = active
-                          ? progress.focusSubjects.filter((item) => item !== subject)
-                          : [...progress.focusSubjects, subject];
-                        onUpdate({
-                          focusSubjects: next.length > 0 ? next : progress.focusSubjects,
-                          preferencesSet: true,
-                          preferencesCleared: false,
-                        });
-                      }}
-                    >
-                      {SUBJECT_META[subject].label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Starting difficulty</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                After each answer, I make the next question harder or easier. If you change this, I start over from this point.
-              </div>
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Difficulty</span>
               <DifficultySlider
                 id="preferences-starting-difficulty"
                 value={progress.difficulty}
@@ -320,118 +313,69 @@ export function SetupModal({
               />
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Focus mode</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Hide the game panel, and I&apos;ll give the quiz the whole screen. Turn it back on here when you want to see your score, bosses, and last finished set.
-              </div>
-              <div className="preference-chip-row">
-                <button
-                  type="button"
-                  className={`subject-chip ${!progress.focusMode ? 'active' : ''}`}
-                  onClick={() => onUpdate({ focusMode: false })}
-                >
-                  Show game panel
-                </button>
-                <button
-                  type="button"
-                  className={`subject-chip ${progress.focusMode ? 'active' : ''}`}
-                  onClick={() => onUpdate({ focusMode: true })}
-                >
-                  Focus mode
-                </button>
-              </div>
+            <PreferenceSwitch
+              id="pref-focus"
+              label="Focus"
+              checked={Boolean(progress.focusMode)}
+              onLabel="On"
+              offLabel="Off"
+              onChange={(next) => onUpdate({ focusMode: next })}
+            />
+
+            <PreferenceSwitch
+              id="pref-timed"
+              label="Timed"
+              checked={Boolean(progress.timedSets)}
+              onLabel="On"
+              offLabel="Off"
+              onChange={(next) => onUpdate({ timedSets: next, preferencesSet: true, preferencesCleared: false })}
+            />
+
+            <PreferenceSwitch
+              id="pref-negative"
+              label="Negative"
+              checked={Boolean(progress.negativeMarking)}
+              onLabel="On"
+              offLabel="Off"
+              onChange={(next) =>
+                onUpdate({
+                  negativeMarking: next,
+                  preferencesSet: true,
+                  preferencesCleared: false,
+                })
+              }
+            />
+
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Tracks</span>
+              <CurriculumPicker tracks={selectedTracks} onChange={saveCurriculumTracks} />
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Timed sets</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                I leave this off unless you turn it on. When it&apos;s on, I show a timer. Untimed means no timer and no time penalty.
-              </div>
-              <PreferenceSwitch
-                checked={Boolean(progress.timedSets)}
-                label="Timed sets"
-                offLabel="Untimed"
-                onLabel="Timed"
-                onToggle={() =>
-                  onUpdate({
-                    timedSets: !progress.timedSets,
-                    preferencesSet: true,
-                    preferencesCleared: false,
-                  })
-                }
-              />
-            </div>
-
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>When I can Level up</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                After a set, I show your score first. Level up appears only when this set meets your bar. Master this more always stays open. The usual bar is 80%. You can ask for 95% before you move on.
-              </div>
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Level up</span>
               <PromotionBarPicker
                 value={normalizePromotionBar(progress.promotionBarPercent)}
                 onChange={(bar) => onUpdate({ promotionBarPercent: bar, preferencesSet: true, preferencesCleared: false })}
               />
             </div>
 
-            <div>
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Negative marking</div>
-              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
-                I leave this off unless you turn it on. When it&apos;s on, a wrong scored answer takes 1 point away. Classes, labs, chapters, and bosses stay open either way.
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(progress.negativeMarking)}
-                aria-label="Negative marking"
-                onClick={() =>
-                  onUpdate({
-                    negativeMarking: !progress.negativeMarking,
-                    preferencesSet: true,
-                    preferencesCleared: false,
-                  })
-                }
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  padding: '8px 12px',
-                  borderRadius: 999,
-                  border: '2px solid var(--border-ink)',
-                  background: progress.negativeMarking ? 'var(--btn-accent-bg)' : 'var(--bg-subtle)',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 42,
-                    height: 24,
-                    borderRadius: 999,
-                    border: '2px solid var(--border-ink)',
-                    background: progress.negativeMarking ? '#16a34a' : '#cbd5e1',
-                    position: 'relative',
-                    display: 'inline-block',
-                  }}
-                >
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: 1,
-                      left: progress.negativeMarking ? 19 : 1,
-                      width: 18,
-                      height: 18,
-                      borderRadius: '50%',
-                      background: '#fff',
-                      border: '1.5px solid var(--border-ink)',
-                    }}
-                  />
-                </span>
-                {progress.negativeMarking ? 'On, minus 1' : 'Off'}
-              </button>
+            <div className="pref-row pref-row-stack pref-reset-row">
+              <span className="pref-row-label">Reset</span>
+              {!confirmPreferenceReset ? (
+                <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
+                  Reset preferences
+                </button>
+              ) : (
+                <div className="pref-reset-actions">
+                  <button type="button" className="btn btn-sm btn-coral" onClick={onResetPreferences}>
+                    Ask me again
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(false)}>
+                    Keep current
+                  </button>
+                </div>
+              )}
             </div>
-
           </div>
         )}
 
@@ -461,24 +405,24 @@ export function SetupModal({
               </div>
             </div>
 
-            <CurriculumPicker tracks={selectedTracks} onChange={saveCurriculumTracks} />
+            <div className="pref-row pref-row-stack">
+              <span className="pref-row-label">Tracks</span>
+              <CurriculumPicker tracks={selectedTracks} onChange={saveCurriculumTracks} />
+            </div>
 
-            <div className="settings-confirm-card">
-              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
-              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                I can ask the first-visit questions again. This clears saved subject, class, difficulty, set length, timed or untimed sets, and negative marking. Your scores, mastery, and guest progress on this device stay as they are.
-              </p>
+            <div className="pref-row pref-row-stack pref-reset-row">
+              <span className="pref-row-label">Reset</span>
               {!confirmPreferenceReset ? (
                 <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
                   Reset preferences
                 </button>
               ) : (
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <div className="pref-reset-actions">
                   <button type="button" className="btn btn-sm btn-coral" onClick={onResetPreferences}>
-                    Yes, ask me again
+                    Ask me again
                   </button>
                   <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(false)}>
-                    Keep current preferences
+                    Keep current
                   </button>
                 </div>
               )}

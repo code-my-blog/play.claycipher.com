@@ -79,155 +79,100 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
 
   return (
     <div className="preference-screen" role="dialog" aria-modal="true" aria-labelledby="preference-title">
-      <div className="preference-card">
-        <div className="preference-hero">
+      <div className="preference-card preference-card-compact">
+        <div className="preference-hero preference-hero-compact">
           <img src={ART.hero} alt="" className="preference-mascot" />
           <div>
-            <p className="preference-kicker">Hey, I&apos;m AstroBubby</p>
-            <h1 id="preference-title">How do you want to play with me?</h1>
-            <p className="preference-lead">
-              Pick what you want to see first, and I&apos;ll start with those questions. Every class, lab, and boss still stays open.
-            </p>
+            <p className="preference-kicker">AstroBubby</p>
+            <h1 id="preference-title">Play setup</h1>
           </div>
         </div>
 
-        <section className="preference-block">
-          <h2>Subjects I should start with</h2>
-          <div className="preference-chip-row">
-            {availableSubjects.map((subject) => (
-              <button
-                key={subject}
-                type="button"
-                className={`subject-chip ${focusSubjects.includes(subject) ? 'active' : ''}`}
-                onClick={() => toggleSubject(subject)}
-              >
-                {SUBJECT_META[subject].label}
-              </button>
-            ))}
+        <div className="pref-sheet">
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Class</span>
+            <div className="pref-grade-row" role="group" aria-label="Class">
+              {GRADES.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={`pref-grade-btn ${grade === item ? 'active' : ''}`}
+                  aria-label={`Class ${item}`}
+                  aria-pressed={grade === item}
+                  onClick={() => handleGrade(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
           </div>
-        </section>
 
-        <section className="preference-block">
-          <h2>Countries and exams</h2>
-          <CurriculumPicker tracks={curriculumTracks} onChange={setCurriculumTracks} />
-        </section>
-
-        <section className="preference-block">
-          <h2>Class</h2>
-          <div className="grade-grid">
-            {GRADES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={`grade-btn ${grade === item ? 'active' : ''}`}
-                onClick={() => handleGrade(item)}
-              >
-                Class {item}
-              </button>
-            ))}
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Subjects</span>
+            <div className="preference-chip-row pref-chip-row">
+              {availableSubjects.map((subject) => (
+                <button
+                  key={subject}
+                  type="button"
+                  className={`subject-chip ${focusSubjects.includes(subject) ? 'active' : ''}`}
+                  aria-pressed={focusSubjects.includes(subject)}
+                  onClick={() => toggleSubject(subject)}
+                >
+                  {SUBJECT_META[subject].shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
-        </section>
 
-        <section className="preference-block">
-          <h2>How long should a set be?</h2>
-          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            A short set is 15 to 20 questions. I can also play 50, 100, or keep going until I tap Stop. You can change this later in preferences.
-          </p>
-          <div className="preference-chip-row">
-            {SESSION_LENGTH_OPTIONS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`subject-chip ${sessionLength === item.id ? 'active' : ''}`}
-                onClick={() => setSessionLength(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Tracks</span>
+            <CurriculumPicker tracks={curriculumTracks} onChange={setCurriculumTracks} />
           </div>
-        </section>
 
-        <section className="preference-block">
-          <h2>Starting difficulty</h2>
-          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            This is only where we start. After each answer, I make the next question for that subject or concept harder or easier.
-          </p>
-          <DifficultySlider value={difficulty} onChange={setDifficulty} id="first-visit-starting-difficulty" />
-        </section>
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Length</span>
+            <div className="preference-chip-row pref-chip-row">
+              {SESSION_LENGTH_OPTIONS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`subject-chip ${sessionLength === item.id ? 'active' : ''}`}
+                  onClick={() => setSessionLength(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-        <section className="preference-block">
-          <h2>Negative marking</h2>
-          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            I leave this off unless you turn it on. If you turn it on, a wrong scored answer takes 1 point away. Classes, labs, chapters, and bosses stay open either way.
-          </p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={negativeMarking}
-            aria-label="Negative marking"
-            onClick={() => setNegativeMarking((current) => !current)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '8px 12px',
-              borderRadius: 999,
-              border: '2px solid var(--border-ink)',
-              background: negativeMarking ? 'var(--btn-accent-bg)' : 'var(--bg-subtle)',
-              fontWeight: 800,
-              cursor: 'pointer',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                width: 42,
-                height: 24,
-                borderRadius: 999,
-                border: '2px solid var(--border-ink)',
-                background: negativeMarking ? '#16a34a' : '#cbd5e1',
-                position: 'relative',
-                display: 'inline-block',
-              }}
-            >
-              <span
-                style={{
-                  position: 'absolute',
-                  top: 1,
-                  left: negativeMarking ? 19 : 1,
-                  width: 18,
-                  height: 18,
-                  borderRadius: '50%',
-                  background: '#fff',
-                  border: '1.5px solid var(--border-ink)',
-                }}
-              />
-            </span>
-            {negativeMarking ? 'On, minus 1' : 'Off'}
-          </button>
-        </section>
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Difficulty</span>
+            <DifficultySlider value={difficulty} onChange={setDifficulty} id="first-visit-starting-difficulty" />
+          </div>
 
-        <section className="preference-block">
-          <h2>Timed sets</h2>
-          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            I leave this off unless you turn it on. When it&apos;s on, I show a timer while you play. Untimed means no timer and no time penalty. You can change this later in settings.
-          </p>
           <PreferenceSwitch
+            id="pref-first-timed"
+            label="Timed"
             checked={timedSets}
-            label="Timed sets"
-            offLabel="Untimed"
-            onLabel="Timed"
-            onToggle={() => setTimedSets((current) => !current)}
+            onLabel="On"
+            offLabel="Off"
+            onChange={setTimedSets}
           />
-        </section>
 
-        <section className="preference-block">
-          <h2>When I can Level up</h2>
-          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
-            After a set, I show your score first. If this set meets your bar, I offer Level up. Master this more always stays open, and I keep every class, lab, chapter, and boss open either way. The usual bar is 80%. You can set a higher standard, like 95%.
-          </p>
-          <PromotionBarPicker value={promotionBarPercent} onChange={setPromotionBarPercent} />
-        </section>
+          <PreferenceSwitch
+            id="pref-first-negative"
+            label="Negative"
+            checked={negativeMarking}
+            onLabel="On"
+            offLabel="Off"
+            onChange={setNegativeMarking}
+          />
+
+          <div className="pref-row pref-row-stack">
+            <span className="pref-row-label">Level up</span>
+            <PromotionBarPicker value={promotionBarPercent} onChange={setPromotionBarPercent} />
+          </div>
+        </div>
 
         <button type="button" className="btn btn-primary preference-start" onClick={handleStart}>
           <Sparkles size={16} /> Start playing

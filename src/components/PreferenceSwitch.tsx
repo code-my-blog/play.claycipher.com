@@ -1,25 +1,39 @@
 interface PreferenceSwitchProps {
-  checked: boolean;
+  id: string;
   label: string;
-  onLabel: string;
-  offLabel: string;
-  onToggle: () => void;
+  checked: boolean;
+  onLabel?: string;
+  offLabel?: string;
+  onChange: (next: boolean) => void;
 }
 
-export function PreferenceSwitch({ checked, label, onLabel, offLabel, onToggle }: PreferenceSwitchProps) {
+export function PreferenceSwitch({
+  id,
+  label,
+  checked,
+  onLabel = 'On',
+  offLabel = 'Off',
+  onChange,
+}: PreferenceSwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className={`preference-switch ${checked ? 'is-on' : ''}`}
-      onClick={onToggle}
-    >
-      <span className="preference-switch-track" aria-hidden="true">
-        <span className="preference-switch-thumb" />
+    <div className="pref-row">
+      <span className="pref-row-label" id={`${id}-label`}>
+        {label}
       </span>
-      {checked ? onLabel : offLabel}
-    </button>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        className={`pref-switch ${checked ? 'on' : ''}`}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="pref-switch-track" aria-hidden="true">
+          <span className="pref-switch-knob" />
+        </span>
+        <span className="pref-switch-text">{checked ? onLabel : offLabel}</span>
+      </button>
+    </div>
   );
 }
