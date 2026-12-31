@@ -24,9 +24,13 @@ import type {
   SetReviewItem,
   SubjectId,
 } from '../../types/game';
+import { labMission } from '../../engine/story';
+import { useMissionGate } from '../../engine/storyHooks';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
+import { HintReveal } from '../HintReveal';
+import { MissionBrief } from '../MissionBrief';
 import { SetTimer } from '../SetTimer';
 
 interface LabDeckModeProps {
@@ -75,6 +79,7 @@ export function LabDeckMode({
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('lab-start');
+  const { showMission, startSet } = useMissionGate(timerKey);
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
   const nextUnusedLab = unusedLabs.find((lab) => lab.id !== activeLab.id) ?? unusedLabs[0];
 
@@ -134,13 +139,21 @@ export function LabDeckMode({
           onSelect={chooseLab}
         />
 
-        {!finishedSet && (
+        {!finishedSet && !showMission && (
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <SetTimer timed={timedSets} active={!finishedSet} resetKey={timerKey} />
           </div>
         )}
 
-        {finishedSet ? (
+        {showMission && !finishedSet ? (
+          <MissionBrief
+            {...labMission(activeLab)}
+            onStart={() => {
+              startedAtRef.current = Date.now();
+              startSet();
+            }}
+          />
+        ) : finishedSet ? (
           <EndOfSetScreen
             set={finishedSet}
             overallScore={overallScore}
@@ -412,11 +425,13 @@ function ChemBalancerWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -565,11 +580,13 @@ function ForceBalanceWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -717,11 +734,13 @@ function RupeeMarketWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}
@@ -851,11 +870,13 @@ function SentenceForgeWorkbench({
         </button>
       </div>
 
-      {feedback.text && (
+      {feedback.text && feedback.type === 'hint' ? (
+        <HintReveal hint={feedback.text} />
+      ) : feedback.text ? (
         <div className={`feedback-banner ${feedback.type === 'ok' ? 'success' : feedback.type === 'err' ? 'error' : ''}`}>
           {feedback.text}
         </div>
-      )}
+      ) : null}
 
       <LabAssistFooter
         puzzleId={puzzle.id}

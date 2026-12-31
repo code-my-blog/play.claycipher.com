@@ -338,7 +338,11 @@ textarea {
 .focus-mode .game-panel,
 .focus-mode .game-panel-line,
 .focus-mode .game-panel-popup,
-.focus-mode .game-panel-sidebar {
+.focus-mode .game-panel-sidebar,
+.focus-mode .rank-map,
+.focus-mode .mission-brief,
+.focus-mode .helper-line,
+.focus-mode .score-helper {
   display: none;
 }
 
@@ -679,7 +683,7 @@ button.achievements-stat {
   gap: 8px;
 }
 
-.sprint-grid-single {
+.sprint-grid.sprint-grid-single {
   grid-template-columns: 1fr;
 }
 
@@ -1993,4 +1997,146 @@ button.achievements-stat {
   .control-ribbon {
     padding-top: 12px;
   }
+  .rank-map-places {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mission-brief-hero {
+    flex-direction: column;
+  }
+}
+
+.rank-map {
+  width: min(1120px, calc(100% - 24px));
+  margin: 12px auto 0;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-ink);
+  background: var(--bg-card);
+  color: var(--text-main);
+}
+
+.rank-map-here,
+.rank-map-note,
+.mission-brief-line {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.rank-map-places {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  .rank-map-places {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.rank-map-place {
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 68px;
+}
+
+.rank-map-place strong {
+  font-size: 13px;
+}
+
+.rank-map-place span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.rank-map-place.here {
+  background: #dbeafe;
+  box-shadow: 0 0 0 2px var(--c-blue);
+}
+
+.rank-map-place.open {
+  background: #dcfce7;
+}
+
+.rank-map-place.ahead {
+  opacity: 0.78;
+}
+
+.mission-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.mission-brief-hero {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.mission-brief-hero > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.mission-brief-mascot {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border-radius: 16px;
+  border: 2px solid var(--border-ink);
+  background: #0b1530;
+  padding: 4px;
+}
+
+.mission-brief-title {
+  margin: 4px 0 0;
+  font-size: 22px;
+}
+
+.helper-line,
+.score-helper {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.helper-line p,
+.score-helper p {
+  margin: 0;
+}
+
+.helper-avatar {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--border-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.helper-avatar.glow {
+  background: #fde68a;
+}
+
+.helper-avatar.tally {
+  background: #bfdbfe;
 }

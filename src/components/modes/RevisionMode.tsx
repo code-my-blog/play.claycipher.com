@@ -10,10 +10,14 @@ import { type ScoreBucket } from '../../engine/scoring';
 import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { examMission, reviseMission } from '../../engine/story';
+import { useMissionGate } from '../../engine/storyHooks';
 import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
+import { HintReveal } from '../HintReveal';
 import { MathText } from '../MathText';
+import { MissionBrief } from '../MissionBrief';
 import { SetTimer } from '../SetTimer';
 
 type RevisionPath = 'topic' | 'exam';
@@ -92,6 +96,7 @@ export function RevisionMode({
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
   const [timerKey, setTimerKey] = useState('revise-start');
+  const { showMission, startSet } = useMissionGate(timerKey);
 
   const subjectsForGrade = useMemo(() => getSubjectsForGrade(sessionGrade), [sessionGrade]);
   const chapters = useMemo(() => getChaptersFor(sessionGrade, board, curriculumTracks), [sessionGrade, board, curriculumTracks]);
@@ -403,6 +408,23 @@ export function RevisionMode({
     );
   }
 
+  if (showMission) {
+    const mission = path === 'exam' ? examMission() : reviseMission(heading, currentQ.subject);
+    return (
+      <section className="game-card" aria-label="Mission before this set">
+        <div className="game-card-body">
+          <MissionBrief
+            {...mission}
+            onStart={() => {
+              startedAtRef.current = Date.now();
+              startSet();
+            }}
+          />
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="game-card" aria-label={heading}>
       <div className="game-card-body">
@@ -411,7 +433,7 @@ export function RevisionMode({
             {heading} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
           </span>
           <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
-            <SetTimer timed={timedSets} active={started && !roundDone} resetKey={timerKey} />
+            <SetTimer timed={timedSets} active={started && !roundDone && !showMission} resetKey={timerKey} />
             <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
               Class {sessionGrade}
             </span>
@@ -445,11 +467,7 @@ export function RevisionMode({
           })}
         </div>
         <HintNudge resetKey={currentQ.id + String(idx)} active={selectedOpt === null && !showHint} onAccept={() => setShowHint(true)} />
-        {showHint && selectedOpt === null && (
-          <div className="feedback-banner">
-            <strong>Here&apos;s a hint:</strong> {currentQ.hint}
-          </div>
-        )}
+        {showHint && selectedOpt === null && <HintReveal hint={currentQ.hint} />}
         {selectedOpt !== null && (
           <div className={`feedback-banner ${selectedOpt === currentQ.correctIndex ? 'success' : 'error'}`}>
             <strong>
