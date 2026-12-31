@@ -1,17 +1,38 @@
 import { Lightbulb, RotateCcw, Shield, Swords, Trophy } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
+import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
 import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
-import { buildQuestionDeck } from '../../engine/questionBank';
-import type { BoardTrack, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { buildTrackedQuestionDeck } from '../../engine/questionBank';
+import { questionKey } from '../../engine/questionPicker';
+import { formatScore, type ScoreBucket } from '../../engine/scoring';
+import type { BoardTrack, DifficultyId, GameModeId, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
 
 interface StarBridgeModeProps {
   grade: Grade;
   board: BoardTrack;
   defeatedBosses: string[];
-  onAnswer: (subject: SubjectId, isCorrect: boolean, bonusXp?: number) => void;
+  onAnswer: (
+    subject: SubjectId,
+    isCorrect: boolean,
+    bonusXp?: number,
+    question?: Pick<QuizQuestion, 'subject' | 'chapterId' | 'prompt' | 'explanation'>,
+    scoreKey?: string
+  ) => void;
   onBossDefeated: (bossId: string) => void;
+  onAttemptComplete: (options: { subject?: SubjectId; chapterId?: string | null; mode: GameModeId }) => void;
+  scoredQuestionKeys: string[];
+  overallScore: ScoreBucket;
+  modeScore?: ScoreBucket;
+  seenQuestionKeys: string[];
+  lastQuestionKey: string | null;
+  focusSubjects: SubjectId[];
+  difficulty: DifficultyId;
+  adaptiveLevels: AdaptiveMap;
+  negativeMarking: boolean;
+  onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
 }
 
 export function StarBridgeMode({
@@ -20,15 +41,59 @@ export function StarBridgeMode({
   defeatedBosses,
   onAnswer,
   onBossDefeated,
+  onAttemptComplete,
+  scoredQuestionKeys,
+  overallScore,
+  modeScore,
+  seenQuestionKeys,
+  lastQuestionKey,
+  focusSubjects,
+  difficulty,
+  adaptiveLevels,
+  negativeMarking,
+  onDeckServed,
 }: StarBridgeModeProps) {
-  const battleKey = `${grade}:${board}`;
+  const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
+  const adaptiveRef = useRef(adaptiveLevels);
+  const blockedRef = useRef(blockedKeys);
+  useEffect(() => {
+    adaptiveRef.current = adaptiveLevels;
+    blockedRef.current = blockedKeys;
+  }, [adaptiveLevels, blockedKeys]);
+  function dealDeck(sub: SubjectId | 'all') {
+    const picked = buildTrackedQuestionDeck(grade, board, {
+      subject: sub === 'all' ? undefined : sub,
+      count: 10,
+      seenKeys: blockedKeys,
+      lastKey: lastQuestionKey,
+      focusSubjects: sub === 'all' ? focusSubjects : undefined,
+      difficulty,
+      adaptiveLevels,
+      hardUnseen: true,
+    });
+    onDeckServed(picked.seenKeys, picked.lastKey);
+    return picked.deck;
+  }
+  const battleKey = `${grade}:${board}:${difficulty}:${focusSubjects.join(',')}`;
   const [bossIdx, setBossIdx] = useState(0);
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'all'>('all');
 
   const [heroHp, setHeroHp] = useState(100);
   const [bossHp, setBossHp] = useState(BOSS_ROSTER[0].maxHp);
-  const [deck, setDeck] = useState<QuizQuestion[]>(() => buildQuestionDeck(grade, board, { count: 10 }));
+  const [deck, setDeck] = useState<QuizQuestion[]>(() =>
+    buildTrackedQuestionDeck(grade, board, {
+      count: 10,
+      seenKeys: [...seenQuestionKeys, ...scoredQuestionKeys],
+      lastKey: lastQuestionKey,
+      focusSubjects,
+      difficulty,
+      adaptiveLevels,
+      hardUnseen: true,
+    }).deck
+  );
   const [qIdx, setQIdx] = useState(0);
+  const [locked, setLocked] = useState(false);
+  const [battleScore, setBattleScore] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [beamKey, setBeamKey] = useState(0);
   const [heroShake, setHeroShake] = useState(false);
@@ -45,8 +110,10 @@ export function StarBridgeMode({
     setSubjectFilter('all');
     setHeroHp(100);
     setBossHp(BOSS_ROSTER[0].maxHp);
-    setDeck(buildQuestionDeck(grade, board, { count: 10 }));
+    setDeck(dealDeck('all'));
     setQIdx(0);
+    setLocked(false);
+    setBattleScore(0);
     setShowHint(false);
     setBeamKey(0);
     setBattleLog(BOSS_ROSTER[0].taunt);
@@ -56,52 +123,115 @@ export function StarBridgeMode({
 
   function initBattle(nextBossIdx: number, sub: SubjectId | 'all') {
     const b = BOSS_ROSTER[nextBossIdx];
-    const fresh = buildQuestionDeck(grade, board, {
-      subject: sub === 'all' ? undefined : sub,
-      count: 10,
-    });
+    const fresh = dealDeck(sub);
     setBossIdx(nextBossIdx);
     setSubjectFilter(sub);
     setHeroHp(100);
     setBossHp(b.maxHp);
     setDeck(fresh);
     setQIdx(0);
+    setLocked(false);
+    setBattleScore(0);
     setShowHint(false);
     setBattleLog(b.taunt);
   }
 
-  const currentQ = deck[qIdx % Math.max(1, deck.length)];
+  const currentQ = deck[qIdx] ?? deck[0];
   const isVictory = bossHp <= 0;
 
+  useEffect(() => {
+    if (deck.length === 0) return;
+    const keys = deck.map(questionKey);
+    onDeckServed(Array.from(new Set([...seenQuestionKeys, ...keys])), keys[keys.length - 1] ?? lastQuestionKey);
+    // Persist the battle questions so a rematch draws unused items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck]);
+
+  function advanceAfterHit() {
+    const used = deck.map(questionKey);
+    const subject = subjectFilter === 'all' ? currentQ?.subject : subjectFilter;
+    const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
+      subject,
+      chapterId: currentQ?.chapterId,
+    });
+    const picked = buildTrackedQuestionDeck(grade, board, {
+      subject: subjectFilter === 'all' ? undefined : subjectFilter,
+      count: 1,
+      seenKeys: Array.from(new Set([...blockedRef.current, ...used])),
+      lastKey: lastQuestionKey,
+      focusSubjects: subjectFilter === 'all' ? focusSubjects : undefined,
+      difficulty: target,
+      adaptiveLevels: adaptiveRef.current,
+      hardUnseen: true,
+    });
+    if (picked.deck[0]) onDeckServed(picked.seenKeys, picked.lastKey);
+
+    if (qIdx + 1 >= deck.length) {
+      setDeck(picked.deck[0] ? [picked.deck[0], ...dealDeck(subjectFilter).slice(1)] : dealDeck(subjectFilter));
+      setQIdx(0);
+    } else if (picked.deck[0]) {
+      setDeck((prev) => {
+        const copy = [...prev];
+        copy[qIdx + 1] = picked.deck[0];
+        return copy;
+      });
+      setQIdx(qIdx + 1);
+    } else {
+      setQIdx(qIdx + 1);
+    }
+    setLocked(false);
+    setShowHint(false);
+  }
+
   function handleAttack(optIdx: number) {
-    if (!currentQ || isVictory) return;
+    if (!currentQ || isVictory || locked) return;
     const isCorrect = optIdx === currentQ.correctIndex;
+    const key = questionKey(currentQ);
+    const alreadyScored = scoredQuestionKeys.includes(key);
+    setLocked(true);
+    onDeckServed(
+      seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key],
+      key
+    );
+
+    if (alreadyScored) {
+      setBattleLog('Practice move — this question was already scored, so the stored total stays the same.');
+      window.setTimeout(() => {
+        if (isCorrect) advanceAfterHit();
+        else setLocked(false);
+      }, 900);
+      return;
+    }
 
     if (isCorrect) {
       const dmg = 30;
       const nextBossHp = Math.max(0, bossHp - dmg);
       setBossHp(nextBossHp);
+      setBattleScore((score) => score + 1);
       setBeamKey((k) => k + 1);
       setBossShake(true);
       setTimeout(() => setBossShake(false), 380);
       setShowHint(false);
 
       if (nextBossHp <= 0) {
-        onAnswer(currentQ.subject, true, 50);
+        onAnswer(currentQ.subject, true, 50, currentQ, key);
         onBossDefeated(boss.id);
+        onAttemptComplete({ subject: currentQ.subject, chapterId: currentQ.chapterId, mode: 'bridge' });
         setBattleLog(boss.victoryLine);
       } else {
-        onAnswer(currentQ.subject, true);
+        onAnswer(currentQ.subject, true, 0, currentQ, key);
         setBattleLog(`Direct Hit! AstroBubby fired a Formula Beam (−${dmg} HP). ${currentQ.explanation}`);
-        setQIdx((i) => i + 1);
+        window.setTimeout(() => advanceAfterHit(), 1100);
       }
     } else {
-      onAnswer(currentQ.subject, false);
+      onAnswer(currentQ.subject, false, 0, currentQ, key);
+      if (negativeMarking) setBattleScore((score) => score - 1);
       // Never lock out the player — hero shield always holds at 15 HP minimum so kids can recover!
       setHeroHp((hp) => Math.max(15, hp - 15));
       setHeroShake(true);
       setTimeout(() => setHeroShake(false), 380);
       setBattleLog(`${boss.name} blocked that move! Tip: ${currentQ.hint}`);
+      window.setTimeout(() => advanceAfterHit(), 1400);
     }
   }
 
@@ -226,6 +356,11 @@ export function StarBridgeMode({
           <div style={{ textAlign: 'center', padding: '12px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
             <Trophy size={42} color="#f59e0b" />
             <h2 style={{ margin: 0, fontSize: '1.35rem' }}>{boss.name} Cleared! (+50 Bonus XP)</h2>
+            <div className="score-panel">
+              <div><strong>{battleScore}</strong><span>This battle</span></div>
+              <div><strong>{formatScore(modeScore)}</strong><span>Bridge total</span></div>
+              <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
+            </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
                 Challenge Next Guardian
@@ -239,7 +374,7 @@ export function StarBridgeMode({
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
-                <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} Move • 30 DMG
+                <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • 30 DMG
               </span>
               <button type="button" className="btn btn-sm btn-accent" onClick={() => setShowHint(true)}>
                 <Lightbulb size={14} /> Hint
@@ -254,6 +389,12 @@ export function StarBridgeMode({
               </div>
             )}
 
+            <HintNudge
+              resetKey={`${currentQ.id}-${qIdx}`}
+              active={!locked && !showHint && !isVictory}
+              onAccept={() => setShowHint(true)}
+            />
+
             {showHint && (
               <div className="feedback-banner" style={{ marginBottom: 12 }}>
                 <strong>Hint:</strong> {currentQ.hint}
@@ -266,6 +407,7 @@ export function StarBridgeMode({
                   key={opt + idx}
                   type="button"
                   className="option-tile"
+                  disabled={locked}
                   onClick={() => handleAttack(idx)}
                 >
                   <span className="option-letter">{String.fromCharCode(65 + idx)}</span>

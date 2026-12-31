@@ -44,9 +44,15 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
           <span className="stat-chip" title="Current streak">
             <Flame size={14} color="#ff4d4f" fill="#ff4d4f" /> {progress.streak}
           </span>
-          <span className="stat-chip" title="Experience points">
-            <Trophy size={14} color="#0057ff" /> {progress.xp} XP
+          <span className="stat-chip fire-chip" title="Fire meter">
+            <span className="fire-meter" aria-hidden="true">
+              <span className="fire-meter-fill" style={{ width: `${Math.max(0, Math.min(100, progress.fire ?? 0))}%` }} />
+            </span>
+            {progress.fire ?? 0}
           </span>
+          <button type="button" className="stat-chip" title="Overall score" onClick={() => onOpenSettings('stats')}>
+            <Trophy size={14} color="#0057ff" /> {progress.overallScore?.points ?? progress.overallScore?.correct ?? progress.totalCorrect}
+          </button>
 
           <button
             id="hud-save-account-btn"

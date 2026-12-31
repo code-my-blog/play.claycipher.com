@@ -1,4 +1,15 @@
-import type { PlayerProgress, SubjectId } from '../types/game';
+import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
+import { applyAdaptiveResult } from './adaptive';
+import { applyMastery, conceptsForQuestion } from './mastery';
+import {
+  addAttemptCount,
+  addAttemptResult,
+  emptyScore,
+  mergeScoreBucket,
+  mergeScoreMaps,
+  normalizeScore,
+  scoreScopeKeys,
+} from './scoring';
 
 const STORAGE_KEY = 'astrobubby_player_v1';
 
@@ -30,6 +41,21 @@ export function createDefaultProgress(): PlayerProgress {
     defeatedBosses: [],
     subjectStats: structuredClone(EMPTY_SUBJECT_STATS),
     soundEnabled: true,
+    landingSeen: false,
+    preferencesSet: false,
+    focusSubjects: ['math', 'science', 'english'],
+    difficulty: 1,
+    negativeMarking: false,
+    adaptiveLevels: {},
+    seenQuestionKeys: [],
+    lastQuestionKey: null,
+    fire: 0,
+    mastery: {},
+    scoredQuestionKeys: [],
+    overallScore: emptyScore(),
+    subjectScores: {},
+    chapterScores: {},
+    modeScores: {},
   };
 }
 
@@ -38,9 +64,32 @@ export function loadProgress(): PlayerProgress {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultProgress();
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const defaults = createDefaultProgress();
     return {
-      ...createDefaultProgress(),
+      ...defaults,
       ...parsed,
+      // Returning players who already have a save should not be forced through first-visit again.
+      landingSeen: parsed.landingSeen ?? Boolean(parsed.preferencesSet ?? true),
+      preferencesSet: parsed.preferencesSet ?? true,
+      focusSubjects: parsed.focusSubjects?.length ? parsed.focusSubjects : defaults.focusSubjects,
+      difficulty: parsed.difficulty ?? defaults.difficulty,
+      negativeMarking: Boolean(parsed.negativeMarking),
+      adaptiveLevels: parsed.adaptiveLevels ?? {},
+      seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-2000) : [],
+      lastQuestionKey: parsed.lastQuestionKey ?? null,
+      fire: typeof parsed.fire === 'number' ? parsed.fire : 0,
+      mastery: parsed.mastery ?? {},
+      scoredQuestionKeys: Array.isArray(parsed.scoredQuestionKeys) ? parsed.scoredQuestionKeys.slice(-2000) : [],
+      overallScore: normalizeScore(parsed.overallScore),
+      subjectScores: Object.fromEntries(
+        Object.entries(parsed.subjectScores ?? {}).map(([key, value]) => [key, normalizeScore(value)])
+      ),
+      chapterScores: Object.fromEntries(
+        Object.entries(parsed.chapterScores ?? {}).map(([key, value]) => [key, normalizeScore(value)])
+      ),
+      modeScores: Object.fromEntries(
+        Object.entries(parsed.modeScores ?? {}).map(([key, value]) => [key, normalizeScore(value)])
+      ),
       subjectStats: {
         ...structuredClone(EMPTY_SUBJECT_STATS),
         ...(parsed.subjectStats ?? {}),
@@ -65,25 +114,85 @@ export function resetProgress(): PlayerProgress {
   return fresh;
 }
 
+export function rememberQuestions(prev: PlayerProgress, keys: string[], lastKey: string | null): PlayerProgress {
+  const merged = [...prev.seenQuestionKeys];
+  for (const key of keys) {
+    if (!merged.includes(key)) merged.push(key);
+  }
+  return {
+    ...prev,
+    seenQuestionKeys: merged.slice(-2000),
+    lastQuestionKey: lastKey,
+  };
+}
+
+export function hasScoredQuestion(progress: PlayerProgress, scoreKey: string | undefined): boolean {
+  return Boolean(scoreKey && (progress.scoredQuestionKeys ?? []).includes(scoreKey));
+}
+
 export function recordAnswer(
   prev: PlayerProgress,
   subject: SubjectId,
   isCorrect: boolean,
-  bonusXp = 0
+  bonusXp = 0,
+  question?: Pick<QuizQuestion, 'subject' | 'chapterId' | 'prompt' | 'explanation'>,
+  scoreKey?: string,
+  mode?: GameModeId
 ): PlayerProgress {
+  if (hasScoredQuestion(prev, scoreKey)) {
+    return prev;
+  }
+
   const nextStreak = isCorrect ? prev.streak + 1 : 0;
   const gainedXp = isCorrect ? 20 + Math.min(nextStreak, 5) * 5 + bonusXp : 0;
   const gainedStars = isCorrect ? 1 : 0;
   const prevSub = prev.subjectStats[subject] ?? { answered: 0, correct: 0 };
+  const conceptKeys = question ? conceptsForQuestion(question).map((concept) => concept.id) : [];
+  if (question?.chapterId) conceptKeys.push(`chapter:${question.chapterId}`);
+  conceptKeys.push(`subject:${subject}`);
+  const masteryResult = applyMastery(prev.mastery ?? {}, conceptKeys, isCorrect);
+  const masteryStars = masteryResult.leveledUp.length * 2;
+  const nextFire = isCorrect ? Math.min(100, (prev.fire ?? 0) + 12 + masteryResult.leveledUp.length * 8) : Math.max(0, (prev.fire ?? 0) - 18);
+  const negativeMarking = Boolean(prev.negativeMarking);
+  const scopes = scoreScopeKeys({ subject, chapterId: question?.chapterId, mode });
+  const nextSubjectScores = { ...(prev.subjectScores ?? {}) };
+  const nextChapterScores = { ...(prev.chapterScores ?? {}) };
+  const nextModeScores = { ...(prev.modeScores ?? {}) };
+  for (const scope of scopes) {
+    if (scope.startsWith('subject:') || scope.startsWith('topic:')) {
+      nextSubjectScores[scope] = addAttemptResult(nextSubjectScores[scope], isCorrect, negativeMarking);
+    } else if (scope.startsWith('chapter:')) {
+      nextChapterScores[scope] = addAttemptResult(nextChapterScores[scope], isCorrect, negativeMarking);
+    } else if (scope.startsWith('mode:')) {
+      nextModeScores[scope] = addAttemptResult(nextModeScores[scope], isCorrect, negativeMarking);
+    }
+  }
+  nextSubjectScores[subject] = addAttemptResult(
+    nextSubjectScores[subject] ?? prev.subjectScores?.[subject],
+    isCorrect,
+    negativeMarking
+  );
+  const adaptiveQuestion = question ?? { subject, prompt: '', explanation: '' };
+  const nextAdaptive = applyAdaptiveResult(prev.adaptiveLevels, adaptiveQuestion, isCorrect, prev.difficulty ?? 1);
 
   return {
     ...prev,
     xp: prev.xp + gainedXp,
-    stars: prev.stars + gainedStars,
+    stars: prev.stars + gainedStars + masteryStars,
     streak: nextStreak,
     bestStreak: Math.max(prev.bestStreak, nextStreak),
     totalAnswered: prev.totalAnswered + 1,
     totalCorrect: prev.totalCorrect + (isCorrect ? 1 : 0),
+    fire: nextFire,
+    mastery: masteryResult.mastery,
+    scoredQuestionKeys: scoreKey
+      ? [...(prev.scoredQuestionKeys ?? []), scoreKey].slice(-2000)
+      : prev.scoredQuestionKeys ?? [],
+    overallScore: addAttemptResult(prev.overallScore, isCorrect, negativeMarking),
+    subjectScores: nextSubjectScores,
+    chapterScores: nextChapterScores,
+    modeScores: nextModeScores,
+    adaptiveLevels: nextAdaptive,
     subjectStats: {
       ...prev.subjectStats,
       [subject]: {
@@ -91,6 +200,76 @@ export function recordAnswer(
         correct: prevSub.correct + (isCorrect ? 1 : 0),
       },
     },
+  };
+}
+
+export function recordAttempt(
+  prev: PlayerProgress,
+  options: { subject?: SubjectId; chapterId?: string | null; mode: GameModeId }
+): PlayerProgress {
+  const nextChapterScores = { ...(prev.chapterScores ?? {}) };
+  const nextModeScores = { ...(prev.modeScores ?? {}) };
+  const nextSubjectScores = { ...(prev.subjectScores ?? {}) };
+  if (options.chapterId) {
+    nextChapterScores[`chapter:${options.chapterId}`] = addAttemptCount(nextChapterScores[`chapter:${options.chapterId}`]);
+  } else if (options.subject) {
+    nextSubjectScores[`topic:${options.subject}`] = addAttemptCount(nextSubjectScores[`topic:${options.subject}`]);
+  }
+  nextModeScores[`mode:${options.mode}`] = addAttemptCount(nextModeScores[`mode:${options.mode}`]);
+  return {
+    ...prev,
+    overallScore: addAttemptCount(prev.overallScore),
+    chapterScores: nextChapterScores,
+    modeScores: nextModeScores,
+    subjectScores: nextSubjectScores,
+  };
+}
+
+function mergeMastery(
+  left: PlayerProgress['mastery'] | undefined,
+  right: PlayerProgress['mastery'] | undefined
+): PlayerProgress['mastery'] {
+  const next = { ...(left ?? {}) };
+  for (const [key, value] of Object.entries(right ?? {})) {
+    const current = next[key];
+    if (!current || value.correct > current.correct) next[key] = value;
+  }
+  return next;
+}
+
+function unionKeys(left: string[] | undefined, right: string[] | undefined, cap: number): string[] {
+  const merged: string[] = [];
+  for (const key of [...(left ?? []), ...(right ?? [])]) {
+    if (!merged.includes(key)) merged.push(key);
+  }
+  return merged.slice(-cap);
+}
+
+export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgress> | null | undefined): PlayerProgress {
+  if (!remote) return local;
+  return {
+    ...local,
+    ...remote,
+    xp: Math.max(local.xp, remote.xp ?? 0),
+    stars: Math.max(local.stars, remote.stars ?? 0),
+    bestStreak: Math.max(local.bestStreak, remote.bestStreak ?? 0),
+    totalAnswered: Math.max(local.totalAnswered, remote.totalAnswered ?? 0),
+    totalCorrect: Math.max(local.totalCorrect, remote.totalCorrect ?? 0),
+    fire: Math.max(local.fire ?? 0, remote.fire ?? 0),
+    seenQuestionKeys: unionKeys(local.seenQuestionKeys, remote.seenQuestionKeys, 2000),
+    scoredQuestionKeys: unionKeys(local.scoredQuestionKeys, remote.scoredQuestionKeys, 2000),
+    overallScore: mergeScoreBucket(local.overallScore, remote.overallScore),
+    subjectScores: mergeScoreMaps(local.subjectScores, remote.subjectScores),
+    chapterScores: mergeScoreMaps(local.chapterScores, remote.chapterScores),
+    modeScores: mergeScoreMaps(local.modeScores, remote.modeScores),
+    mastery: mergeMastery(local.mastery, remote.mastery),
+    adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
+    negativeMarking: Boolean(local.negativeMarking || remote.negativeMarking),
+    completedChapters: unionKeys(local.completedChapters, remote.completedChapters, 200),
+    completedLabs: unionKeys(local.completedLabs, remote.completedLabs, 200),
+    defeatedBosses: unionKeys(local.defeatedBosses, remote.defeatedBosses, 50),
+    landingSeen: Boolean(local.landingSeen || remote.landingSeen || local.preferencesSet || remote.preferencesSet),
+    preferencesSet: Boolean(local.preferencesSet || remote.preferencesSet),
   };
 }
 

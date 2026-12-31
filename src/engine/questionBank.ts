@@ -1,5 +1,6 @@
-import type { BoardTrack, Grade, LabPuzzle, QuizQuestion, SubjectId } from '../types/game';
-import { generateProceduralQuestion } from './generators';
+import type { BoardTrack, Grade, LabPuzzle, QuizQuestion } from '../types/game';
+import { EXTRA_QUESTIONS } from './questionBankExtra';
+import { pickQuestionDeck, registerCuratedQuestions, type QuestionPickOptions } from './questionPicker';
 
 /**
  * Curated Indian K-12 question bank spanning CBSE/AISSE/AISSCE, ICSE/ISC,
@@ -411,7 +412,10 @@ export const CURATED_QUESTIONS: QuizQuestion[] = [
     explanation: 'Giving human qualities ("watched") to non-human objects (stars) is Personification.',
     difficulty: 2,
   },
+  ...EXTRA_QUESTIONS,
 ];
+
+registerCuratedQuestions(CURATED_QUESTIONS);
 
 /**
  * Interactive Mini-Labs for Lab Deck Mode across all classes (1–12).
@@ -561,61 +565,15 @@ export const LAB_PUZZLES: LabPuzzle[] = [
 export function buildQuestionDeck(
   grade: Grade,
   board: BoardTrack,
-  options?: { subject?: SubjectId; chapterId?: string; count?: number }
+  options?: QuestionPickOptions
 ): QuizQuestion[] {
-  const count = options?.count ?? 6;
-  const targetSubject = options?.subject;
-  const targetChapter = options?.chapterId;
+  return pickQuestionDeck(grade, board, options).deck;
+}
 
-  const matches = CURATED_QUESTIONS.filter((q) => {
-    const inGrade = grade >= q.grades[0] && grade <= q.grades[1];
-    const inBoard = board === 'combined' || q.boards.includes(board);
-    const inSub = !targetSubject || q.subject === targetSubject;
-    const inChap = !targetChapter || q.chapterId === targetChapter;
-    return inGrade && inBoard && inSub && inChap;
-  });
-
-  // Fallback if a specific grade/chapter combo has few curated items: widen slightly within same subject
-  const pool =
-    matches.length >= 2
-      ? [...matches]
-      : CURATED_QUESTIONS.filter((q) => {
-          const nearGrade = Math.abs(grade - q.grades[0]) <= 3 || Math.abs(grade - q.grades[1]) <= 3;
-          const inSub = !targetSubject || q.subject === targetSubject;
-          return nearGrade && inSub;
-        });
-
-  const deck: QuizQuestion[] = [];
-  // Mix in fresh procedural questions for Math & Physics
-  const procSubjects: SubjectId[] = targetSubject
-    ? [targetSubject]
-    : grade <= 5
-      ? ['math']
-      : ['math', 'physics'];
-
-  procSubjects.forEach((sub, idx) => {
-    const p1 = generateProceduralQuestion(grade, sub, idx);
-    if (p1) deck.push(p1);
-    if (targetSubject === 'math' || targetSubject === 'physics') {
-      const p2 = generateProceduralQuestion(grade, sub, idx + 10);
-      if (p2) deck.push(p2);
-    }
-  });
-
-  // Shuffle curated pool and append
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  for (const item of shuffled) {
-    if (deck.length >= count) break;
-    deck.push(item);
-  }
-
-  // Top up with additional procedural questions if still below count
-  let guard = 0;
-  while (deck.length < count && guard < 10) {
-    guard++;
-    const p = generateProceduralQuestion(grade, targetSubject === 'physics' ? 'physics' : 'math', guard + 50);
-    if (p) deck.push(p);
-  }
-
-  return deck.sort(() => Math.random() - 0.5).slice(0, count);
+export function buildTrackedQuestionDeck(
+  grade: Grade,
+  board: BoardTrack,
+  options?: QuestionPickOptions
+) {
+  return pickQuestionDeck(grade, board, options);
 }

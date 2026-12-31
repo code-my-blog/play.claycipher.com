@@ -1,17 +1,39 @@
 import { ArrowRight, CheckCircle2, Flame, Lightbulb, Shuffle, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
+import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
 import { getChaptersFor, SUBJECT_META } from '../../engine/curriculum';
-import { buildQuestionDeck } from '../../engine/questionBank';
-import type { BoardTrack, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { buildTrackedQuestionDeck } from '../../engine/questionBank';
+import { questionKey } from '../../engine/questionPicker';
+import { formatScore, type ScoreBucket } from '../../engine/scoring';
+import type { BoardTrack, DifficultyId, GameModeId, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
 
 interface OrbitSprintModeProps {
   grade: Grade;
   board: BoardTrack;
   completedChapters: string[];
-  onAnswer: (subject: SubjectId, isCorrect: boolean) => void;
+  onAnswer: (
+    subject: SubjectId,
+    isCorrect: boolean,
+    bonusXp?: number,
+    question?: Pick<QuizQuestion, 'subject' | 'chapterId' | 'prompt' | 'explanation'>,
+    scoreKey?: string
+  ) => void;
   onChapterComplete: (chapterId: string) => void;
+  onAttemptComplete: (options: { subject?: SubjectId; chapterId?: string | null; mode: GameModeId }) => void;
+  scoredQuestionKeys: string[];
+  chapterScores: Record<string, ScoreBucket>;
+  subjectScores: Record<string, ScoreBucket>;
+  overallScore: ScoreBucket;
+  seenQuestionKeys: string[];
+  lastQuestionKey: string | null;
+  focusSubjects: SubjectId[];
+  difficulty: DifficultyId;
+  adaptiveLevels: AdaptiveMap;
+  negativeMarking: boolean;
+  onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
 }
 
 export function OrbitSprintMode({
@@ -20,50 +42,109 @@ export function OrbitSprintMode({
   completedChapters,
   onAnswer,
   onChapterComplete,
+  onAttemptComplete,
+  scoredQuestionKeys,
+  chapterScores,
+  overallScore,
+  seenQuestionKeys,
+  lastQuestionKey,
+  focusSubjects,
+  difficulty,
+  adaptiveLevels,
+  negativeMarking,
+  onDeckServed,
 }: OrbitSprintModeProps) {
   const chapters = useMemo(() => getChaptersFor(grade, board), [grade, board]);
-  const roundKey = `${grade}:${board}`;
+  const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
+  const adaptiveRef = useRef(adaptiveLevels);
+  const blockedRef = useRef(blockedKeys);
+  useEffect(() => {
+    adaptiveRef.current = adaptiveLevels;
+    blockedRef.current = blockedKeys;
+  }, [adaptiveLevels, blockedKeys]);
+  const roundKey = `${grade}:${board}:${difficulty}:${focusSubjects.join(',')}`;
   // null means "Random All-Subjects Mix"
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
-  const [deck, setDeck] = useState<QuizQuestion[]>(() => buildQuestionDeck(grade, board, { count: 5 }));
+  const [deck, setDeck] = useState<QuizQuestion[]>(() =>
+    buildTrackedQuestionDeck(grade, board, {
+      count: 5,
+      seenKeys: blockedKeys,
+      lastKey: lastQuestionKey,
+      focusSubjects,
+      difficulty,
+      adaptiveLevels,
+      hardUnseen: true,
+    }).deck
+  );
   const [idx, setIdx] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [roundScore, setRoundScore] = useState(0);
   const [roundCombo, setRoundCombo] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
+  const [practiceOnly, setPracticeOnly] = useState(false);
   const [loadedRoundKey, setLoadedRoundKey] = useState(roundKey);
 
   if (loadedRoundKey !== roundKey) {
     setLoadedRoundKey(roundKey);
     setActiveChapterId(null);
-    setDeck(buildQuestionDeck(grade, board, { count: 5 }));
+    setDeck(
+      buildTrackedQuestionDeck(grade, board, {
+        count: 5,
+        seenKeys: blockedKeys,
+        lastKey: lastQuestionKey,
+        focusSubjects,
+        difficulty,
+        adaptiveLevels,
+        hardUnseen: true,
+      }).deck
+    );
     setIdx(0);
     setSelectedOpt(null);
     setShowHint(false);
     setRoundScore(0);
     setRoundCombo(0);
     setRoundDone(false);
+    setPracticeOnly(false);
   }
 
   const activeChapter = chapters.find((c) => c.id === activeChapterId) ?? null;
 
   function startRound(chapterId: string | null) {
     const ch = chapters.find((c) => c.id === chapterId);
-    const fresh = buildQuestionDeck(grade, board, {
+    const picked = buildTrackedQuestionDeck(grade, board, {
       subject: ch?.subject,
       chapterId: ch?.id,
       count: 5,
+      seenKeys: blockedKeys,
+      lastKey: lastQuestionKey,
+      focusSubjects: chapterId ? undefined : focusSubjects,
+      difficulty: resolveAdaptiveDifficulty(adaptiveLevels, difficulty, {
+        subject: ch?.subject,
+        chapterId: ch?.id,
+      }),
+      adaptiveLevels,
+      hardUnseen: true,
     });
+    onDeckServed(picked.seenKeys, picked.lastKey);
     setActiveChapterId(chapterId);
-    setDeck(fresh);
+    setDeck(picked.deck);
     setIdx(0);
     setSelectedOpt(null);
     setShowHint(false);
     setRoundScore(0);
     setRoundCombo(0);
     setRoundDone(false);
+    setPracticeOnly(false);
   }
+
+  useEffect(() => {
+    if (deck.length === 0) return;
+    const keys = deck.map(questionKey);
+    onDeckServed(Array.from(new Set([...seenQuestionKeys, ...keys])), keys[keys.length - 1] ?? lastQuestionKey);
+    // Persist the questions shown in this round so the next round can skip them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deck]);
 
   const currentQ = deck[idx];
 
@@ -71,27 +152,85 @@ export function OrbitSprintMode({
     if (selectedOpt !== null || !currentQ) return;
     setSelectedOpt(optIdx);
     const correct = optIdx === currentQ.correctIndex;
-    onAnswer(currentQ.subject, correct);
+    const key = questionKey(currentQ);
+    const alreadyScored = scoredQuestionKeys.includes(key);
+    setPracticeOnly(alreadyScored);
+    if (!alreadyScored) {
+      onAnswer(currentQ.subject, correct, 0, currentQ, key);
+    }
+    onDeckServed(
+      seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key],
+      key
+    );
     if (correct) {
-      setRoundScore((s) => s + 1);
+      if (!alreadyScored) setRoundScore((s) => s + 1);
       setRoundCombo((c) => c + 1);
     } else {
+      if (!alreadyScored && negativeMarking) setRoundScore((s) => s - 1);
       setRoundCombo(0);
     }
+  }
+
+  function pickAdaptiveFollowUp(extraSeen: string[]) {
+    const target = resolveAdaptiveDifficulty(adaptiveRef.current, difficulty, {
+      subject: activeChapter?.subject ?? currentQ?.subject,
+      chapterId: activeChapterId ?? currentQ?.chapterId,
+    });
+    return buildTrackedQuestionDeck(grade, board, {
+      subject: activeChapter?.subject,
+      chapterId: activeChapter?.id,
+      count: 1,
+      seenKeys: Array.from(new Set([...blockedRef.current, ...extraSeen])),
+      lastKey: lastQuestionKey,
+      focusSubjects: activeChapterId ? undefined : focusSubjects,
+      difficulty: target,
+      adaptiveLevels: adaptiveRef.current,
+      hardUnseen: true,
+    });
   }
 
   function handleNext() {
     if (idx + 1 >= deck.length) {
       setRoundDone(true);
+      onAttemptComplete({
+        subject: activeChapter?.subject,
+        chapterId: activeChapterId,
+        mode: 'sprint',
+      });
       if (activeChapterId && roundScore >= 3) {
         onChapterComplete(activeChapterId);
       }
       return;
     }
+    const used = deck.map(questionKey);
+    const picked = pickAdaptiveFollowUp(used);
+    if (picked.deck[0]) {
+      onDeckServed(picked.seenKeys, picked.lastKey);
+      setDeck((prev) => {
+        const copy = [...prev];
+        copy[idx + 1] = picked.deck[0];
+        return copy;
+      });
+    }
     setIdx((i) => i + 1);
     setSelectedOpt(null);
     setShowHint(false);
+    setPracticeOnly(false);
   }
+
+  const handleNextRef = useRef(handleNext);
+  useEffect(() => {
+    handleNextRef.current = handleNext;
+  });
+
+  useEffect(() => {
+    if (selectedOpt === null || !currentQ) return;
+    if (selectedOpt !== currentQ.correctIndex) return;
+    const timer = window.setTimeout(() => handleNextRef.current(), 1100);
+    return () => window.clearTimeout(timer);
+    // Auto-advance only after a correct answer so the kid can read a miss.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOpt, idx, currentQ?.id]);
 
   return (
     <div className="game-card">
@@ -156,7 +295,10 @@ export function OrbitSprintMode({
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: '0.88rem', lineHeight: 1.2 }}>{ch.title}</div>
-                    <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>{subMeta.label} • {ch.planetName}</div>
+                    <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>
+                      {subMeta.label} • {ch.planetName}
+                      {chapterScores[`chapter:${ch.id}`] ? ` • ${formatScore(chapterScores[`chapter:${ch.id}`])}` : ''}
+                    </div>
                   </div>
                 </button>
               );
@@ -176,12 +318,24 @@ export function OrbitSprintMode({
               <div style={{ textAlign: 'center', padding: '18px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                 <Sparkles size={40} color="#f59e0b" />
                 <h2 style={{ margin: 0, fontSize: '1.45rem' }}>
-                  Orbit Complete! {roundScore} / {deck.length} Correct
+                  Orbit Complete!
                 </h2>
-                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: 400 }}>
-                  {roundScore >= 4
-                    ? 'Blazing fast precision! Jump to another planet or spin a fresh Random Mix.'
-                    : 'Great warm-up! Every replay mixes fresh procedural problems to sharpen your speed.'}
+                <div className="score-panel">
+                  <div><strong>{roundScore}</strong><span>This attempt</span></div>
+                  <div>
+                    <strong>
+                      {formatScore(
+                        activeChapterId
+                          ? chapterScores[`chapter:${activeChapterId}`]
+                          : overallScore
+                      )}
+                    </strong>
+                    <span>{activeChapterId ? 'Chapter total' : 'Overall total'}</span>
+                  </div>
+                  <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
+                </div>
+                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: 440 }}>
+                  This attempt adds to the stored total. A later retake uses unused questions and cannot replace the earlier score.
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
                   <button type="button" className="btn btn-primary" onClick={() => startRound(activeChapterId)}>
@@ -197,7 +351,7 @@ export function OrbitSprintMode({
                 {/* Progress & Combo Bar */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
-                    {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {idx + 1}/{deck.length}
+                    {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
                   </span>
                   <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>
                     <Flame size={13} /> {roundCombo}x Combo
@@ -246,6 +400,12 @@ export function OrbitSprintMode({
                   })}
                 </div>
 
+                <HintNudge
+                  resetKey={currentQ.id + String(idx)}
+                  active={selectedOpt === null && !showHint}
+                  onAccept={() => setShowHint(true)}
+                />
+
                 {showHint && selectedOpt === null && (
                   <div className="feedback-banner">
                     <strong>Hint:</strong> {currentQ.hint}
@@ -254,7 +414,13 @@ export function OrbitSprintMode({
 
                 {selectedOpt !== null && (
                   <div className={`feedback-banner ${selectedOpt === currentQ.correctIndex ? 'success' : 'error'}`}>
-                    <strong>{selectedOpt === currentQ.correctIndex ? 'Spot on!' : 'Good try — here’s the step:'}</strong>{' '}
+                    <strong>
+                      {practiceOnly
+                        ? 'Practice only — this question was already scored.'
+                        : selectedOpt === currentQ.correctIndex
+                          ? 'Spot on!'
+                          : 'Good try — here’s the step:'}
+                    </strong>{' '}
                     {currentQ.explanation}
                   </div>
                 )}

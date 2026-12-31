@@ -1,13 +1,15 @@
 import { Compass, FlaskConical, Palette, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { LandingScreen } from './components/LandingScreen';
+import { PreferenceScreen } from './components/PreferenceScreen';
 import { SetupModal } from './components/SetupModal';
 import { TopHud } from './components/TopHud';
 import { LabDeckMode } from './components/modes/LabDeckMode';
 import { OrbitSprintMode } from './components/modes/OrbitSprintMode';
 import { StarBridgeMode } from './components/modes/StarBridgeMode';
 import { fetchCloudSession, syncProgressToCloud, type CloudUser } from './engine/cloudSync';
-import { loadProgress, recordAnswer, resetProgress, saveProgress } from './engine/storage';
-import type { GameModeId, PlayerProgress, SubjectId, ThemeId } from './types/game';
+import { hasScoredQuestion, loadProgress, mergeProgress, recordAnswer, recordAttempt, rememberQuestions, resetProgress, saveProgress } from './engine/storage';
+import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId, ThemeId } from './types/game';
 
 const MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
@@ -38,8 +40,7 @@ export function App() {
         setCloudUser(status.user);
         if (status.progress) {
           setProgress((prev) => ({
-            ...prev,
-            ...status.progress,
+            ...mergeProgress(prev, status.progress),
             playerName: status.user!.username,
             onboarded: true,
           }));
@@ -68,15 +69,41 @@ export function App() {
     setProgress((prev) => ({ ...prev, ...patch }));
   }
 
-  function handleAnswer(subject: SubjectId, isCorrect: boolean, bonusXp = 0) {
-    setProgress((prev) => recordAnswer(prev, subject, isCorrect, bonusXp));
+  function handleAnswer(
+    subject: SubjectId,
+    isCorrect: boolean,
+    bonusXp = 0,
+    question?: Pick<QuizQuestion, 'subject' | 'chapterId' | 'prompt' | 'explanation'>,
+    scoreKey?: string
+  ) {
+    setProgress((prev) => recordAnswer(prev, subject, isCorrect, bonusXp, question, scoreKey, prev.mode));
   }
 
-  function handleCompleteLab(labId: string, subject: SubjectId) {
+  function handleAttempt(options: { subject?: SubjectId; chapterId?: string | null; mode: GameModeId }) {
+    setProgress((prev) => recordAttempt(prev, options));
+  }
+
+  function handleDeckServed(seenKeys: string[], lastKey: string | null) {
+    setProgress((prev) => rememberQuestions(prev, seenKeys, lastKey));
+  }
+
+  function handleCompleteLab(labId: string, subject: SubjectId, labTitle: string) {
     setProgress((prev) => {
-      const updated = recordAnswer(prev, subject, true, 15);
-      if (updated.completedLabs.includes(labId)) return updated;
-      return { ...updated, completedLabs: [...updated.completedLabs, labId] };
+      const scoreKey = `lab:${labId}`;
+      if (prev.completedLabs.includes(labId) || hasScoredQuestion(prev, scoreKey)) return prev;
+      const updated = recordAnswer(
+        prev,
+        subject,
+        true,
+        15,
+        { subject, prompt: labTitle, explanation: labTitle },
+        scoreKey,
+        'lab'
+      );
+      return {
+        ...recordAttempt(updated, { subject, mode: 'lab' }),
+        completedLabs: [...updated.completedLabs, labId],
+      };
     });
   }
 
@@ -98,16 +125,18 @@ export function App() {
     setCloudUser(user);
     if (user) {
       setProgress((prev) => ({
-        ...prev,
-        ...(remoteProgress ?? {}),
+        ...mergeProgress(prev, remoteProgress),
         playerName: user.username,
         onboarded: true,
+        preferencesSet: remoteProgress?.preferencesSet ?? prev.preferencesSet ?? true,
       }));
     }
   }
 
   return (
     <div className="app-shell" data-theme={progress.theme}>
+      {!progress.landingSeen && <LandingScreen onContinue={() => updateProgress({ landingSeen: true })} />}
+      {progress.landingSeen && !progress.preferencesSet && <PreferenceScreen progress={progress} onSave={updateProgress} />}
       <TopHud progress={progress} onOpenSettings={(tab = 'class') => setModalTab(tab)} />
 
       <main className="container">
@@ -153,6 +182,9 @@ export function App() {
           <LabDeckMode
             grade={progress.grade}
             completedLabs={progress.completedLabs}
+            focusSubjects={progress.focusSubjects}
+            labScore={progress.modeScores['mode:lab']}
+            overallScore={progress.overallScore}
             onCompleteLab={handleCompleteLab}
           />
         )}
@@ -164,6 +196,18 @@ export function App() {
             completedChapters={progress.completedChapters}
             onAnswer={handleAnswer}
             onChapterComplete={handleChapterComplete}
+            onAttemptComplete={handleAttempt}
+            scoredQuestionKeys={progress.scoredQuestionKeys}
+            chapterScores={progress.chapterScores}
+            subjectScores={progress.subjectScores}
+            overallScore={progress.overallScore}
+            seenQuestionKeys={progress.seenQuestionKeys}
+            lastQuestionKey={progress.lastQuestionKey}
+            focusSubjects={progress.focusSubjects}
+            difficulty={progress.difficulty}
+            adaptiveLevels={progress.adaptiveLevels}
+            negativeMarking={progress.negativeMarking}
+            onDeckServed={handleDeckServed}
           />
         )}
 
@@ -174,6 +218,17 @@ export function App() {
             defeatedBosses={progress.defeatedBosses}
             onAnswer={handleAnswer}
             onBossDefeated={handleBossDefeated}
+            onAttemptComplete={handleAttempt}
+            scoredQuestionKeys={progress.scoredQuestionKeys}
+            overallScore={progress.overallScore}
+            modeScore={progress.modeScores['mode:bridge']}
+            seenQuestionKeys={progress.seenQuestionKeys}
+            lastQuestionKey={progress.lastQuestionKey}
+            focusSubjects={progress.focusSubjects}
+            difficulty={progress.difficulty}
+            adaptiveLevels={progress.adaptiveLevels}
+            negativeMarking={progress.negativeMarking}
+            onDeckServed={handleDeckServed}
           />
         )}
       </main>

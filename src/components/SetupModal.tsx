@@ -8,8 +8,11 @@ import {
   type CloudUser,
 } from '../engine/cloudSync';
 import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
+import { CONCEPTS, masteryLabel } from '../engine/mastery';
+import { formatScore } from '../engine/scoring';
 import { getLevelFromXp } from '../engine/storage';
-import type { BoardTrack, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { getSubjectsForGrade } from '../engine/curriculum';
+import type { BoardTrack, DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
 
 interface SetupModalProps {
   initialTab: 'profile' | 'class' | 'stats';
@@ -25,6 +28,11 @@ interface SetupModalProps {
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const BOARDS: BoardTrack[] = ['combined', 'cbse', 'icse', 'telangana'];
+const DIFFICULTIES: { id: DifficultyId; label: string }[] = [
+  { id: 1, label: 'Easy' },
+  { id: 2, label: 'Medium' },
+  { id: 3, label: 'Challenge' },
+];
 
 export function SetupModal({
   initialTab,
@@ -214,6 +222,72 @@ export function SetupModal({
                     Class {g}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Subjects to focus on</div>
+              <div className="preference-chip-row">
+                {getSubjectsForGrade(progress.grade).map((subject) => {
+                  const active = progress.focusSubjects.includes(subject);
+                  return (
+                    <button
+                      key={subject}
+                      type="button"
+                      className={`subject-chip ${active ? 'active' : ''}`}
+                      onClick={() => {
+                        const next = active
+                          ? progress.focusSubjects.filter((item) => item !== subject)
+                          : [...progress.focusSubjects, subject];
+                        onUpdate({ focusSubjects: next.length > 0 ? next : progress.focusSubjects, preferencesSet: true });
+                      }}
+                    >
+                      {SUBJECT_META[subject].label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Starting difficulty</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Questions adapt after each answer. Changing this resets the starting point.
+              </div>
+              <div className="difficulty-grid">
+                {DIFFICULTIES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`lab-pick-card ${progress.difficulty === item.id ? 'active' : ''}`}
+                    onClick={() => onUpdate({ difficulty: item.id, adaptiveLevels: {}, preferencesSet: true })}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Negative marking</div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Off by default. When on, a wrong scored answer subtracts 1 point. Content stays open either way.
+              </div>
+              <div className="preference-chip-row">
+                <button
+                  type="button"
+                  className={`subject-chip ${!progress.negativeMarking ? 'active' : ''}`}
+                  onClick={() => onUpdate({ negativeMarking: false, preferencesSet: true })}
+                >
+                  Off
+                </button>
+                <button
+                  type="button"
+                  className={`subject-chip ${progress.negativeMarking ? 'active' : ''}`}
+                  onClick={() => onUpdate({ negativeMarking: true, preferencesSet: true })}
+                >
+                  On, minus 1
+                </button>
               </div>
             </div>
 
@@ -453,10 +527,13 @@ export function SetupModal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: '1rem' }}>
-                  Level {level} • {progress.xp} XP
+                  Level {level} • Overall {formatScore(progress.overallScore)}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  {currentXp} / {nextLevelXp} XP to Level {level + 1} • Best Streak: {progress.bestStreak}
+                  {currentXp} / {nextLevelXp} XP to Level {level + 1} • Best Streak: {progress.bestStreak} • Fire {progress.fire ?? 0}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  Scores add up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
                 </div>
               </div>
               <button type="button" className="btn btn-sm btn-coral" onClick={onReset}>
@@ -480,11 +557,38 @@ export function SetupModal({
                   >
                     <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>{SUBJECT_META[sub].label}</div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                      {st.answered === 0 ? 'Not played yet' : `${st.correct}/${st.answered} correct (${pct}%)`}
+                      {st.answered === 0
+                        ? 'Not played yet'
+                        : `${formatScore(progress.subjectScores?.[sub] ?? { correct: st.correct, attempted: st.answered, attempts: 0, points: st.correct })} stored (${pct}%)`}
                     </div>
                   </div>
                 );
               })}
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Mastery</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {CONCEPTS.map((concept) => {
+                  const entry = progress.mastery?.[concept.id];
+                  return (
+                    <div
+                      key={concept.id}
+                      style={{
+                        padding: 10,
+                        borderRadius: 10,
+                        border: '2px solid var(--border-soft)',
+                        background: 'var(--bg-subtle)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>{concept.label}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                        {entry ? `${masteryLabel(entry.level)} • ${entry.correct} scored` : 'Play to earn stars'}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

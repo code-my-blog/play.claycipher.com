@@ -2,6 +2,7 @@ import { CheckCircle2, Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ART } from '../../assets/art';
 import { LAB_PUZZLES } from '../../engine/questionBank';
+import { formatScore, type ScoreBucket } from '../../engine/scoring';
 import type {
   ChemLabPuzzle,
   ForceLabPuzzle,
@@ -11,11 +12,15 @@ import type {
   SentenceLabPuzzle,
   SubjectId,
 } from '../../types/game';
+import { HintNudge } from '../HintNudge';
 
 interface LabDeckModeProps {
   grade: Grade;
   completedLabs: string[];
-  onCompleteLab: (labId: string, subject: SubjectId) => void;
+  focusSubjects?: SubjectId[];
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+  onCompleteLab: (labId: string, subject: SubjectId, labTitle: string) => void;
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -25,15 +30,25 @@ const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: Subject
   'english-forge': { tag: 'Word Forge', subject: 'english' },
 };
 
-export function LabDeckMode({ grade, completedLabs, onCompleteLab }: LabDeckModeProps) {
-  // Show every lab open anytime, ordering labs matching the player's current class first
+export function LabDeckMode({
+  grade,
+  completedLabs,
+  focusSubjects = [],
+  labScore,
+  overallScore,
+  onCompleteLab,
+}: LabDeckModeProps) {
+  // Show every lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
     return [...LAB_PUZZLES].sort((a, b) => {
       const aMatch = grade >= a.grades[0] && grade <= a.grades[1] ? 0 : 1;
       const bMatch = grade >= b.grades[0] && grade <= b.grades[1] ? 0 : 1;
-      return aMatch - bMatch;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      const aFocus = focusSubjects.includes(LAB_KIND_LABELS[a.kind].subject) ? 0 : 1;
+      const bFocus = focusSubjects.includes(LAB_KIND_LABELS[b.kind].subject) ? 0 : 1;
+      return aFocus - bFocus;
     });
-  }, [grade]);
+  }, [grade, focusSubjects]);
 
   const [selectedId, setSelectedId] = useState<string>(orderedLabs[0].id);
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
@@ -77,28 +92,40 @@ export function LabDeckMode({ grade, completedLabs, onCompleteLab }: LabDeckMode
           <ChemBalancerWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'chemistry')}
+            onSolved={() => onCompleteLab(activeLab.id, 'chemistry', activeLab.title)}
+            alreadyScored={completedLabs.includes(activeLab.id)}
+            labScore={labScore}
+            overallScore={overallScore}
           />
         )}
         {activeLab.kind === 'physics-force' && (
           <ForceBalanceWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'physics')}
+            onSolved={() => onCompleteLab(activeLab.id, 'physics', activeLab.title)}
+            alreadyScored={completedLabs.includes(activeLab.id)}
+            labScore={labScore}
+            overallScore={overallScore}
           />
         )}
         {activeLab.kind === 'rupee-shop' && (
           <RupeeMarketWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'math')}
+            onSolved={() => onCompleteLab(activeLab.id, 'math', activeLab.title)}
+            alreadyScored={completedLabs.includes(activeLab.id)}
+            labScore={labScore}
+            overallScore={overallScore}
           />
         )}
         {activeLab.kind === 'english-forge' && (
           <SentenceForgeWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'english')}
+            onSolved={() => onCompleteLab(activeLab.id, 'english', activeLab.title)}
+            alreadyScored={completedLabs.includes(activeLab.id)}
+            labScore={labScore}
+            overallScore={overallScore}
           />
         )}
       </div>
@@ -106,14 +133,63 @@ export function LabDeckMode({ grade, completedLabs, onCompleteLab }: LabDeckMode
   );
 }
 
+function LabAssistFooter({
+  puzzleId,
+  solved,
+  hintOpen,
+  alreadyScored,
+  labScore,
+  overallScore,
+  onHint,
+}: {
+  puzzleId: string;
+  solved: boolean;
+  hintOpen: boolean;
+  alreadyScored?: boolean;
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+  onHint: () => void;
+}) {
+  return (
+    <>
+      <HintNudge resetKey={puzzleId} active={!solved && !hintOpen} usualMs={11000} onAccept={onHint} />
+      {solved && (
+        <div className="score-panel">
+          <div><strong>{alreadyScored ? 0 : 1}</strong><span>This attempt</span></div>
+          <div><strong>{formatScore(labScore)}</strong><span>Lab total</span></div>
+          <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
+        </div>
+      )}
+      {solved && alreadyScored ? (
+        <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+          Practice replay. The stored lab total stays the same.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /* ==================== 1. CHEMISTRY EQUATION BALANCER ==================== */
-function ChemBalancerWorkbench({ puzzle, onSolved }: { puzzle: ChemLabPuzzle; onSolved: () => void }) {
+function ChemBalancerWorkbench({
+  puzzle,
+  onSolved,
+  alreadyScored,
+  labScore,
+  overallScore,
+}: {
+  puzzle: ChemLabPuzzle;
+  onSolved: () => void;
+  alreadyScored?: boolean;
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+}) {
   const [coeffs, setCoeffs] = useState<number[]>(puzzle.terms.map(() => 1));
   const [feedback, setFeedback] = useState<{ type: 'idle' | 'hint' | 'ok' | 'err'; text: string }>({
     type: 'idle',
     text: '',
   });
   const [rewarded, setRewarded] = useState(false);
+  const [scoredAtStart] = useState(Boolean(alreadyScored));
 
   const { left, right, elements, isBalanced, tiltDeg } = useMemo(() => {
     const L: Record<string, number> = {};
@@ -258,12 +334,34 @@ function ChemBalancerWorkbench({ puzzle, onSolved }: { puzzle: ChemLabPuzzle; on
           {feedback.text}
         </div>
       )}
+
+      <LabAssistFooter
+        puzzleId={puzzle.id}
+        solved={feedback.type === 'ok'}
+        hintOpen={feedback.type === 'hint'}
+        alreadyScored={scoredAtStart}
+        labScore={labScore}
+        overallScore={overallScore}
+        onHint={() => setFeedback({ type: 'hint', text: puzzle.hint })}
+      />
     </div>
   );
 }
 
 /* ==================== 2. PHYSICS FORCE THRUSTER LAB ==================== */
-function ForceBalanceWorkbench({ puzzle, onSolved }: { puzzle: ForceLabPuzzle; onSolved: () => void }) {
+function ForceBalanceWorkbench({
+  puzzle,
+  onSolved,
+  alreadyScored,
+  labScore,
+  overallScore,
+}: {
+  puzzle: ForceLabPuzzle;
+  onSolved: () => void;
+  alreadyScored?: boolean;
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+}) {
   const [leftF, setLeftF] = useState(puzzle.leftForce);
   const [rightF, setRightF] = useState(puzzle.rightForce);
   const [feedback, setFeedback] = useState<{ type: 'idle' | 'hint' | 'ok' | 'err'; text: string }>({
@@ -271,6 +369,7 @@ function ForceBalanceWorkbench({ puzzle, onSolved }: { puzzle: ForceLabPuzzle; o
     text: '',
   });
   const [rewarded, setRewarded] = useState(false);
+  const [scoredAtStart] = useState(Boolean(alreadyScored));
 
   const net = rightF - leftF;
   const shiftX = Math.max(-70, Math.min(70, net * 6));
@@ -385,17 +484,40 @@ function ForceBalanceWorkbench({ puzzle, onSolved }: { puzzle: ForceLabPuzzle; o
           {feedback.text}
         </div>
       )}
+
+      <LabAssistFooter
+        puzzleId={puzzle.id}
+        solved={feedback.type === 'ok'}
+        hintOpen={feedback.type === 'hint'}
+        alreadyScored={scoredAtStart}
+        labScore={labScore}
+        overallScore={overallScore}
+        onHint={() => setFeedback({ type: 'hint', text: puzzle.hint })}
+      />
     </div>
   );
 }
 
 /* ==================== 3. JUNIOR INDIAN RUPEE SPACE MARKET ==================== */
-function RupeeMarketWorkbench({ puzzle, onSolved }: { puzzle: RupeeLabPuzzle; onSolved: () => void }) {
+function RupeeMarketWorkbench({
+  puzzle,
+  onSolved,
+  alreadyScored,
+  labScore,
+  overallScore,
+}: {
+  puzzle: RupeeLabPuzzle;
+  onSolved: () => void;
+  alreadyScored?: boolean;
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+}) {
   const [tray, setTray] = useState<number[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'idle' | 'hint' | 'ok' | 'err'; text: string }>({
     type: 'idle',
     text: '',
   });
+  const [scoredAtStart] = useState(Boolean(alreadyScored));
   const [rewarded, setRewarded] = useState(false);
 
   const total = tray.reduce((a, b) => a + b, 0);
@@ -511,18 +633,41 @@ function RupeeMarketWorkbench({ puzzle, onSolved }: { puzzle: RupeeLabPuzzle; on
           {feedback.text}
         </div>
       )}
+
+      <LabAssistFooter
+        puzzleId={puzzle.id}
+        solved={feedback.type === 'ok'}
+        hintOpen={feedback.type === 'hint'}
+        alreadyScored={scoredAtStart}
+        labScore={labScore}
+        overallScore={overallScore}
+        onHint={() => setFeedback({ type: 'hint', text: puzzle.hint })}
+      />
     </div>
   );
 }
 
 /* ==================== 4. ENGLISH SENTENCE & VOICE FORGE ==================== */
-function SentenceForgeWorkbench({ puzzle, onSolved }: { puzzle: SentenceLabPuzzle; onSolved: () => void }) {
+function SentenceForgeWorkbench({
+  puzzle,
+  onSolved,
+  alreadyScored,
+  labScore,
+  overallScore,
+}: {
+  puzzle: SentenceLabPuzzle;
+  onSolved: () => void;
+  alreadyScored?: boolean;
+  labScore?: ScoreBucket;
+  overallScore?: ScoreBucket;
+}) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'idle' | 'hint' | 'ok' | 'err'; text: string }>({
     type: 'idle',
     text: '',
   });
   const [rewarded, setRewarded] = useState(false);
+  const [scoredAtStart] = useState(Boolean(alreadyScored));
 
   const remaining = puzzle.wordBank.filter((w) => !chosen.includes(w));
 
@@ -619,6 +764,16 @@ function SentenceForgeWorkbench({ puzzle, onSolved }: { puzzle: SentenceLabPuzzl
           {feedback.text}
         </div>
       )}
+
+      <LabAssistFooter
+        puzzleId={puzzle.id}
+        solved={feedback.type === 'ok'}
+        hintOpen={feedback.type === 'hint'}
+        alreadyScored={scoredAtStart}
+        labScore={labScore}
+        overallScore={overallScore}
+        onHint={() => setFeedback({ type: 'hint', text: puzzle.hint })}
+      />
     </div>
   );
 }

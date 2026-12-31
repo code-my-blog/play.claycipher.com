@@ -21,7 +21,21 @@ function shuffleWithCorrect(correct: string, distractors: string[]): { options: 
  * Generates mathematically verified procedural questions tailored to Indian K-12
  * conventions (SI units, ₹ currency, Indian numbering system, NCERT/ICSE/TS SCERT style).
  */
-export function generateProceduralQuestion(grade: Grade, subject: SubjectId, seedOffset = 0): QuizQuestion | null {
+export function generateProceduralQuestion(
+  grade: Grade,
+  subject: SubjectId,
+  seedOffset = 0,
+  preferredDifficulty?: 1 | 2 | 3
+): QuizQuestion | null {
+  let chosen: QuizQuestion | null = null;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    chosen = generateProceduralQuestionOnce(grade, subject, seedOffset + attempt * 17);
+    if (!preferredDifficulty || chosen?.difficulty === preferredDifficulty) return chosen;
+  }
+  return chosen;
+}
+
+function generateProceduralQuestionOnce(grade: Grade, subject: SubjectId, seedOffset = 0): QuizQuestion | null {
   const uid = `proc-${grade}-${subject}-${Date.now()}-${seedOffset}-${randInt(100, 999)}`;
 
   if (subject === 'math') {
@@ -335,6 +349,125 @@ export function generateProceduralQuestion(grade: Grade, subject: SubjectId, see
       hint: 'Use the first equation of kinematics: v = u + at.',
       explanation: `v = ${u} + (${a} × ${t}) = ${u} + ${a * t} = ${v} m/s.`,
       difficulty: 2,
+    };
+  }
+
+  if (subject === 'science' && grade <= 5) {
+    const facts: Array<[string, string, string[], string, string]> = [
+      ['Which animal lives in water?', 'Fish', ['Crow', 'Cow', 'Cat'], 'It has fins and gills.', 'Fish live in water and breathe through gills.'],
+      ['We get wool mainly from:', 'Sheep', ['Hens', 'Cows for milk only', 'Frogs'], 'A farm animal with a thick coat.', 'Sheep give us wool.'],
+      ['Ice is water in which state?', 'Solid', ['Liquid', 'Gas', 'Plasma'], 'It keeps its shape.', 'Ice is the solid state of water.'],
+      ['Which of these can float on water?', 'A dry leaf', ['An iron nail', 'A stone', 'A metal spoon'], 'Light objects often float.', 'A dry leaf is light and can float.'],
+    ];
+    const [prompt, correct, distractors, hint, explanation] = facts[randInt(0, facts.length - 1)];
+    const { options, correctIndex } = shuffleWithCorrect(correct, distractors);
+    return {
+      id: uid,
+      subject: 'science',
+      grades: [1, 5],
+      boards: ['cbse', 'icse', 'telangana'],
+      prompt,
+      options,
+      correctIndex,
+      hint,
+      explanation,
+      difficulty: 1,
+    };
+  }
+
+  if (subject === 'chemistry' && grade >= 6) {
+    const symbols: Array<[string, string]> = [
+      ['Sodium', 'Na'],
+      ['Potassium', 'K'],
+      ['Iron', 'Fe'],
+      ['Copper', 'Cu'],
+      ['Silver', 'Ag'],
+      ['Gold', 'Au'],
+      ['Calcium', 'Ca'],
+      ['Chlorine', 'Cl'],
+    ];
+    const [name, symbol] = symbols[randInt(0, symbols.length - 1)];
+    const wrong = symbols.filter((s) => s[1] !== symbol).map((s) => s[1]);
+    const { options, correctIndex } = shuffleWithCorrect(symbol, [wrong[0], wrong[1], wrong[2]]);
+    return {
+      id: uid,
+      subject: 'chemistry',
+      grades: [6, 12],
+      boards: ['cbse', 'icse', 'telangana'],
+      prompt: `What is the chemical symbol for ${name}?`,
+      options,
+      correctIndex,
+      hint: 'Use the standard periodic-table symbol.',
+      explanation: `${name} has the symbol ${symbol}.`,
+      difficulty: grade >= 9 ? 2 : 1,
+    };
+  }
+
+  if (subject === 'biology' && grade >= 6) {
+    const facts: Array<[string, string, string[], string, string]> = [
+      ['Which organ pumps blood?', 'Heart', ['Lungs', 'Kidney', 'Liver'], 'It beats throughout life.', 'The heart pumps blood.'],
+      ['Green plants prepare food by:', 'Photosynthesis', ['Respiration only', 'Transpiration only', 'Digestion'], 'They use sunlight, water, and CO₂.', 'Photosynthesis makes glucose in green plants.'],
+      ['The basic unit of life is the:', 'Cell', ['Tissue', 'Organ', 'Organism'], 'All living things are made of these.', 'The cell is the basic unit of life.'],
+      ['Which gas do we breathe out in larger amounts than we breathe in?', 'Carbon dioxide', ['Oxygen', 'Nitrogen', 'Hydrogen'], 'It is a product of respiration.', 'We exhale more carbon dioxide than we inhale.'],
+    ];
+    const [prompt, correct, distractors, hint, explanation] = facts[randInt(0, facts.length - 1)];
+    const { options, correctIndex } = shuffleWithCorrect(correct, distractors);
+    return {
+      id: uid,
+      subject: 'biology',
+      grades: [6, 12],
+      boards: ['cbse', 'icse', 'telangana'],
+      prompt,
+      options,
+      correctIndex,
+      hint,
+      explanation,
+      difficulty: 1,
+    };
+  }
+
+  if (subject === 'english') {
+    if (grade <= 5) {
+      const pairs: Array<[string, string, string[]]> = [
+        ['happy', 'sad', ['glad', 'joyful', 'merry']],
+        ['big', 'small', ['large', 'huge', 'giant']],
+        ['day', 'night', ['noon', 'morning', 'dawn']],
+        ['fast', 'slow', ['quick', 'rapid', 'swift']],
+      ];
+      const [word, opposite, distractors] = pairs[randInt(0, pairs.length - 1)];
+      const { options, correctIndex } = shuffleWithCorrect(opposite, distractors);
+      return {
+        id: uid,
+        subject: 'english',
+        grades: [1, 5],
+        boards: ['cbse', 'icse', 'telangana'],
+        prompt: `Choose the opposite of "${word}":`,
+        options,
+        correctIndex,
+        hint: 'Think of the word that means the reverse.',
+        explanation: `The opposite of ${word} is ${opposite}.`,
+        difficulty: 1,
+      };
+    }
+    const pairs: Array<[string, string, string[]]> = [
+      ['brave', 'courageous', ['afraid', 'timid', 'weak']],
+      ['ancient', 'old', ['modern', 'new', 'fresh']],
+      ['assist', 'help', ['hinder', 'stop', 'block']],
+      ['silent', 'quiet', ['noisy', 'loud', 'rowdy']],
+    ];
+    const [word, synonym, distractors] = pairs[randInt(0, pairs.length - 1)];
+    const { options, correctIndex } = shuffleWithCorrect(synonym, distractors);
+    return {
+      id: uid,
+      subject: 'english',
+      grades: [6, 12],
+      boards: ['cbse', 'icse', 'telangana'],
+      prompt: `Choose the synonym of "${word}":`,
+      options,
+      correctIndex,
+      hint: 'A synonym has a similar meaning.',
+      explanation: `${synonym} is a synonym of ${word}.`,
+      difficulty: 1,
     };
   }
 

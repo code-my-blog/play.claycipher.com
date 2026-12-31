@@ -10,6 +10,8 @@ export type ThemeId = 'cosmic' | 'toybox' | 'pixel';
 
 export type GameModeId = 'lab' | 'sprint' | 'bridge';
 
+export type DifficultyId = 1 | 2 | 3;
+
 export interface ChapterNode {
   id: string;
   title: string;
@@ -129,4 +131,19 @@ export interface PlayerProgress {
   defeatedBosses: string[];
   subjectStats: Record<SubjectId, { answered: number; correct: number }>;
   soundEnabled: boolean;
+  landingSeen: boolean;
+  preferencesSet: boolean;
+  focusSubjects: SubjectId[];
+  difficulty: DifficultyId;
+  negativeMarking: boolean;
+  adaptiveLevels: Record<string, DifficultyId>;
+  seenQuestionKeys: string[];
+  lastQuestionKey: string | null;
+  fire: number;
+  mastery: Record<string, { correct: number; level: number }>;
+  scoredQuestionKeys: string[];
+  overallScore: { correct: number; attempted: number; attempts: number; points: number };
+  subjectScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
+  chapterScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
+  modeScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
 }
