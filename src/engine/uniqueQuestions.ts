@@ -16,8 +16,8 @@ function optionsFrom(rng: () => number, correct: string, distractors: string[]):
   return { options: mixed, correctIndex: mixed.indexOf(correct) };
 }
 
-function difficultySerial(difficulty: number, index: number): number {
-  return (difficulty - 1) * 2000 + index + 1;
+function difficultySerial(grade: number, difficulty: number, index: number): number {
+  return grade * 10000 + (difficulty - 1) * 2000 + index + 1;
 }
 
 function tagged(query: PoolQuery, index: number, fields: Omit<QuizQuestion, 'id' | 'subject' | 'grades' | 'boards' | 'difficulty' | 'conceptId'>): QuizQuestion {
@@ -51,7 +51,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       const ans = a + b;
       const { options, correctIndex } = optionsFrom(rng, `${ans}`, [`${ans + 1}`, `${Math.max(0, ans - 2)}`, `${ans + 10}`]);
       return tagged(query, index, {
-        prompt: `Star count ${difficultySerial(difficulty, index)}: AstroBubby collects ${a} star ${a === 1 ? 'shell' : 'shells'} and finds ${b} more. How many star shells in total?`,
+        prompt: `Star count ${difficultySerial(grade, difficulty, index)}: AstroBubby collects ${a} star ${a === 1 ? 'shell' : 'shells'} and finds ${b} more. How many star shells in total?`,
         formula: `${a} + ${b} = ?`,
         options,
         correctIndex,
@@ -62,7 +62,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
     const total = a + b;
     const { options, correctIndex } = optionsFrom(rng, `${a}`, [`${a + 1}`, `${Math.max(0, a - 2)}`, `${total}`]);
     return tagged(query, index, {
-      prompt: `Stamp count ${difficultySerial(difficulty, index)}: AstroBubby has ${total} moon stamps and gives away ${b}. How many remain?`,
+      prompt: `Stamp count ${difficultySerial(grade, difficulty, index)}: AstroBubby has ${total} moon stamps and gives away ${b}. How many remain?`,
       formula: `${total} - ${b} = ?`,
       options,
       correctIndex,
@@ -73,7 +73,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
 
   if (grade <= 5) {
     if (query.conceptId === 'fractions') {
-      const serial = difficultySerial(difficulty, index);
+      const serial = difficultySerial(grade, difficulty, index);
       const den = 2 + (index % 11);
       const num = 1 + (Math.floor(index / 11) % Math.max(1, den - 1));
       const groups = 2 + (Math.floor(index / 110) % 12);
@@ -119,7 +119,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       const total = price * qty;
       const { options, correctIndex } = optionsFrom(rng, `₹${total}`, [`₹${total + price}`, `₹${Math.max(5, total - price)}`, `₹${price + qty}`]);
       return tagged(query, index, {
-        prompt: `Shop card ${difficultySerial(difficulty, index)}: one space notebook costs ₹${price}. What is the total cost of ${qty} notebooks?`,
+        prompt: `Shop card ${difficultySerial(grade, difficulty, index)}: one space notebook costs ₹${price}. What is the total cost of ${qty} notebooks?`,
         formula: `₹${price} \\times ${qty} = ?`,
         options,
         correctIndex,
@@ -139,8 +139,8 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       );
       return tagged(query, index, {
         prompt: askArea
-          ? `Tile ${difficultySerial(difficulty, index)}: a square solar tile has side length ${side} cm. Find its area.`
-          : `Tile ${difficultySerial(difficulty, index)}: a square solar tile has side length ${side} cm. Find its perimeter.`,
+          ? `Tile ${difficultySerial(grade, difficulty, index)}: a square solar tile has side length ${side} cm. Find its area.`
+          : `Tile ${difficultySerial(grade, difficulty, index)}: a square solar tile has side length ${side} cm. Find its perimeter.`,
         formula: askArea ? `\\text{Area} = ${side} \\times ${side}` : `\\text{Perimeter} = 4 \\times ${side}\\text{ cm}`,
         options,
         correctIndex,
@@ -156,7 +156,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       `${(km * 10000).toLocaleString('en-IN')} m`,
     ]);
     return tagged(query, index, {
-      prompt: `Route card ${difficultySerial(difficulty, index)}: convert ${km} km into metres.`,
+      prompt: `Route card ${difficultySerial(grade, difficulty, index)}: convert ${km} km into metres.`,
       formula: `1\\text{ km} = 1000\\text{ m}`,
       options,
       correctIndex,
@@ -174,7 +174,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       const c = a * x + b;
       const { options, correctIndex } = optionsFrom(rng, `x = ${x}`, [`x = ${x + 2}`, `x = ${Math.max(1, x - 1)}`, `x = ${x + a}`]);
       return tagged(query, index, {
-        prompt: `Solve for x on card ${difficultySerial(difficulty, index)}:`,
+        prompt: `Solve for x on card ${difficultySerial(grade, difficulty, index)}:`,
         formula: `${a}x + ${b} = ${c}`,
         options,
         correctIndex,
@@ -190,7 +190,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
     const sp = cp + profit;
     const { options, correctIndex } = optionsFrom(rng, `₹${sp}`, [`₹${cp - profit}`, `₹${cp + pct}`, `₹${sp + 50}`]);
     return tagged(query, index, {
-      prompt: `Lot ${kits} card ${difficultySerial(difficulty, index)}: a telescope kit bought for ₹${cp} is sold at a ${pct}% profit. Find the selling price (SP).`,
+      prompt: `Lot ${kits} card ${difficultySerial(grade, difficulty, index)}: a telescope kit bought for ₹${cp} is sold at a ${pct}% profit. Find the selling price (SP).`,
       formula: `\\text{SP} = \\text{CP} + \\frac{${pct}}{100} \\times \\text{CP}`,
       options,
       correctIndex,
@@ -208,7 +208,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
       const product = r1 * r2;
       const { options, correctIndex } = optionsFrom(rng, `x = ${r1}, ${r2}`, [`x = -${r1}, -${r2}`, `x = 1, ${product}`, `x = ${r1}, -${r2}`]);
       return tagged(query, index, {
-        prompt: `Find the roots of the quadratic equation on card ${difficultySerial(difficulty, index)}:`,
+        prompt: `Find the roots of the quadratic equation on card ${difficultySerial(grade, difficulty, index)}:`,
         formula: `x^2 - ${sum}x + ${product} = 0`,
         options,
         correctIndex,
@@ -223,7 +223,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
     const an = a + (n - 1) * d;
     const { options, correctIndex } = optionsFrom(rng, `${an}`, [`${a + n * d}`, `${an - d}`, `${a + n + d}`]);
     return tagged(query, index, {
-      prompt: `AP card ${difficultySerial(difficulty, index)}: an Arithmetic Progression (AP) has first term a = ${a} and common difference d = ${d}. Find the ${n}th term.`,
+      prompt: `AP card ${difficultySerial(grade, difficulty, index)}: an Arithmetic Progression (AP) has first term a = ${a} and common difference d = ${d}. Find the ${n}th term.`,
       formula: `a_n = a + (n - 1)d`,
       options,
       correctIndex,
@@ -240,7 +240,7 @@ function mathQuestion(query: PoolQuery, index: number, rng: () => number): QuizQ
   const val = derivCoeff * xVal ** derivPow;
   const { options, correctIndex } = optionsFrom(rng, `${val}`, [`${coeff * xVal ** power}`, `${derivCoeff * xVal ** power}`, `${val + coeff}`]);
   return tagged(query, index, {
-    prompt: `Derivative card ${difficultySerial(query.difficulty, index)}: evaluate the derivative of f(x) at x = ${xVal}:`,
+    prompt: `Derivative card ${difficultySerial(query.grade, query.difficulty, index)}: evaluate the derivative of f(x) at x = ${xVal}:`,
     formula: `f(x) = ${coeff}x^{${power}}, \\quad f'(${xVal}) = ?`,
     options,
     correctIndex,
@@ -258,7 +258,7 @@ const ELEMENTS: Array<[string, string, number]> = [
 ];
 
 function scienceQuestion(query: PoolQuery, index: number, rng: () => number): QuizQuestion {
-  const serial = difficultySerial(query.difficulty, index);
+  const serial = difficultySerial(query.grade, query.difficulty, index);
   const kind = index % 4;
   if (kind === 0) {
     const leaves = 3 + (index % 70);
@@ -317,7 +317,7 @@ function physicsQuestion(query: PoolQuery, index: number, rng: () => number): Qu
     const net = fRight - fLeft;
     const { options, correctIndex } = optionsFrom(rng, `${net} N Right`, [`${fRight + fLeft} N Right`, `${net} N Left`, `${fRight} N Left`]);
     return tagged(query, index, {
-      prompt: `Force card ${difficultySerial(query.difficulty, index)}: two horizontal forces act on a rover crate: ${fRight} N to the Right and ${fLeft} N to the Left. Find the net force.`,
+      prompt: `Force card ${difficultySerial(query.grade, query.difficulty, index)}: two horizontal forces act on a rover crate: ${fRight} N to the Right and ${fLeft} N to the Left. Find the net force.`,
       formula: `F_{\\text{net}} = ${fRight}\\text{ N} - ${fLeft}\\text{ N}`,
       options,
       correctIndex,
@@ -331,7 +331,7 @@ function physicsQuestion(query: PoolQuery, index: number, rng: () => number): Qu
     const volt = current * resistance;
     const { options, correctIndex } = optionsFrom(rng, `${volt} V`, [`${current + resistance} V`, `${volt + resistance} V`, `${Math.max(1, volt - current)} V`]);
     return tagged(query, index, {
-      prompt: `Circuit card ${difficultySerial(query.difficulty, index)}: a current of ${current} A flows through a resistor of ${resistance} Ω. Calculate the potential difference across it.`,
+      prompt: `Circuit card ${difficultySerial(query.grade, query.difficulty, index)}: a current of ${current} A flows through a resistor of ${resistance} Ω. Calculate the potential difference across it.`,
       formula: `V = I \\times R`,
       options,
       correctIndex,
@@ -345,7 +345,7 @@ function physicsQuestion(query: PoolQuery, index: number, rng: () => number): Qu
     const v = u + a * t;
   const { options, correctIndex } = optionsFrom(rng, `${v} m/s`, [`${u + a + t} m/s`, `${a * t} m/s`, `${v + a} m/s`]);
   return tagged(query, index, {
-    prompt: `Sled card ${difficultySerial(query.difficulty, index)}: a rocket sled starts with velocity u = ${u} m/s and accelerates uniformly at a = ${a} m/s² for t = ${t} s. Find its final velocity v.`,
+    prompt: `Sled card ${difficultySerial(query.grade, query.difficulty, index)}: a rocket sled starts with velocity u = ${u} m/s and accelerates uniformly at a = ${a} m/s² for t = ${t} s. Find its final velocity v.`,
     formula: `v = u + at`,
     options,
     correctIndex,
@@ -358,7 +358,7 @@ function chemistryQuestion(query: PoolQuery, index: number, rng: () => number): 
   if (query.conceptId === 'organic-equations') {
     const carbons = 1 + (index % 12);
     const kind = Math.floor(index / 12) % 4;
-    const sample = difficultySerial(query.difficulty, Math.floor(index / 48));
+    const sample = difficultySerial(query.grade, query.difficulty, Math.floor(index / 48));
     if (kind === 0) {
       const { options, correctIndex } = optionsFrom(rng, `C${carbons}H${2 * carbons + 2}`, [`C${carbons}H${2 * carbons}`, `C${carbons}H${2 * carbons - 2}`, `C${carbons}H${carbons}`]);
       return tagged(query, index, {
@@ -394,7 +394,7 @@ function chemistryQuestion(query: PoolQuery, index: number, rng: () => number): 
 
   const element = ELEMENTS[index % ELEMENTS.length];
   const form = Math.floor(index / ELEMENTS.length) % 8;
-  const sample = difficultySerial(query.difficulty, Math.floor(index / (ELEMENTS.length * 8)));
+  const sample = difficultySerial(query.grade, query.difficulty, Math.floor(index / (ELEMENTS.length * 8)));
   const [name, symbol, atomic] = element;
   if (form === 0) {
     const wrong = ELEMENTS.filter((entry) => entry[1] !== symbol).map((entry) => entry[1]);
@@ -486,7 +486,7 @@ function chemistryQuestion(query: PoolQuery, index: number, rng: () => number): 
 
 function biologyQuestion(query: PoolQuery, index: number, rng: () => number): QuizQuestion {
   const kind = index % 5;
-  const serial = difficultySerial(query.difficulty, index);
+  const serial = difficultySerial(query.grade, query.difficulty, index);
   if (kind === 0) {
     const beats = 40 + index;
     const { options, correctIndex } = optionsFrom(rng, `${beats}`, [`${beats + 10}`, `4`, `${Math.max(20, beats - 15)}`]);
@@ -591,8 +591,8 @@ function englishQuestion(query: PoolQuery, index: number, rng: () => number): Qu
     const { options, correctIndex } = optionsFrom(rng, match, distractors);
     return tagged(query, index, {
       prompt: junior
-        ? `Word card ${difficultySerial(query.difficulty, index)}: choose the opposite of "${word}":`
-        : `Word card ${difficultySerial(query.difficulty, index)}: choose the synonym of "${word}":`,
+        ? `Word card ${difficultySerial(query.grade, query.difficulty, index)}: choose the opposite of "${word}":`
+        : `Word card ${difficultySerial(query.grade, query.difficulty, index)}: choose the synonym of "${word}":`,
       options,
       correctIndex,
       hint: junior ? 'Think of the word that means the reverse.' : 'A synonym has a similar meaning.',
@@ -604,7 +604,7 @@ function englishQuestion(query: PoolQuery, index: number, rng: () => number): Qu
     const past = junior ? 'flew' : 'observed';
     const { options, correctIndex } = optionsFrom(rng, past, junior ? ['flyed', 'flies', 'flying'] : ['observe', 'observing', 'observes']);
     return tagged(query, index, {
-      prompt: `Sentence ${difficultySerial(query.difficulty, index)}: yesterday the ${n} ${noun} ${junior ? '____ across the sky' : '____ the night sky'}. Choose the past-tense verb.`,
+      prompt: `Sentence ${difficultySerial(query.grade, query.difficulty, index)}: yesterday the ${n} ${noun} ${junior ? '____ across the sky' : '____ the night sky'}. Choose the past-tense verb.`,
       options,
       correctIndex,
       hint: 'Past tense tells what already happened.',
@@ -613,7 +613,7 @@ function englishQuestion(query: PoolQuery, index: number, rng: () => number): Qu
   }
   const { options, correctIndex } = optionsFrom(rng, `${n}`, [`${n + 1}`, `${Math.max(1, n - 1)}`, `${n + 3}`]);
   return tagged(query, index, {
-      prompt: `Copy card ${difficultySerial(query.difficulty, index)}: a sentence uses the word "${word}" once. If the same sentence is copied ${n} times, how many times does "${word}" appear?`,
+      prompt: `Copy card ${difficultySerial(query.grade, query.difficulty, index)}: a sentence uses the word "${word}" once. If the same sentence is copied ${n} times, how many times does "${word}" appear?`,
     options,
     correctIndex,
     hint: 'Each copy keeps one use of the word.',
