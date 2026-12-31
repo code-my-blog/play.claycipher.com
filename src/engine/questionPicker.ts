@@ -1,6 +1,7 @@
 import type { BoardTrack, DifficultyId, Grade, QuizQuestion, SubjectId } from '../types/game';
 import { targetDifficultyForQuestion, type AdaptiveMap } from './adaptive';
 import { generateProceduralQuestion } from './generators';
+import { CONCEPTS, conceptsForQuestion } from './mastery';
 
 let curatedQuestions: QuizQuestion[] = [];
 
@@ -18,8 +19,17 @@ export interface QuestionPickOptions {
   focusSubjects?: SubjectId[];
   difficulty?: 1 | 2 | 3;
   adaptiveLevels?: AdaptiveMap;
+  conceptId?: string;
   /** Retakes must draw unseen items first and must not refill with already scored questions. */
   hardUnseen?: boolean;
+}
+
+export function questionMatchesConcept(question: QuizQuestion, conceptId: string): boolean {
+  const concept = CONCEPTS.find((item) => item.id === conceptId);
+  if (!concept) return false;
+  if (question.subject !== concept.subject) return false;
+  if (question.chapterId && concept.chapterIds?.includes(question.chapterId)) return true;
+  return conceptsForQuestion(question).some((item) => item.id === conceptId);
 }
 
 export function questionKey(question: QuizQuestion): string {
@@ -92,16 +102,24 @@ export function pickQuestionDeck(
   const count = options.count ?? 6;
   const seen = new Set(options.seenKeys ?? []);
   const lastKey = options.lastKey ?? null;
-  const curated = curatedQuestions.filter((question) =>
-    matchesFilters(question, grade, board, options.subject, options.chapterId)
+  const concept = options.conceptId ? CONCEPTS.find((item) => item.id === options.conceptId) : undefined;
+  const matchesConcept = (question: QuizQuestion) =>
+    !options.conceptId || questionMatchesConcept(question, options.conceptId);
+  const matchesSubjects = (question: QuizQuestion) =>
+    !options.focusSubjects?.length || Boolean(options.subject) || options.focusSubjects.includes(question.subject);
+  const curated = curatedQuestions.filter(
+    (question) =>
+      matchesFilters(question, grade, board, options.subject ?? concept?.subject, options.chapterId) &&
+      matchesConcept(question) &&
+      matchesSubjects(question)
   );
   const pool =
     curated.length >= 2
       ? curated
       : curatedQuestions.filter((question) => {
           const nearGrade = Math.abs(grade - question.grades[0]) <= 3 || Math.abs(grade - question.grades[1]) <= 3;
-          const inSub = !options.subject || question.subject === options.subject;
-          return nearGrade && inSub;
+          const inSub = !(options.subject ?? concept?.subject) || question.subject === (options.subject ?? concept?.subject);
+          return nearGrade && inSub && matchesConcept(question) && matchesSubjects(question);
         });
 
   const hardUnseen = options.hardUnseen !== false;
@@ -129,7 +147,7 @@ export function pickQuestionDeck(
 
   for (const question of ranked) tryPush(question);
 
-  const subjects = proceduralSubjects(grade, options.subject, options.focusSubjects);
+  const subjects = proceduralSubjects(grade, options.subject ?? concept?.subject, options.focusSubjects);
   let guard = 0;
   while (deck.length < count && guard < 80) {
     const subject = subjects[guard % subjects.length];

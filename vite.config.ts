@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       filename: 'sw.js',
-      includeAssets: ['icon.svg', 'og-card.jpg', 'privacy.html'],
+      includeAssets: ['icon.svg', 'og-card.jpg', 'privacy.html', 'fonts/*.woff2'],
       manifest: {
         name: 'AstroBubby',
         short_name: 'AstroBubby',

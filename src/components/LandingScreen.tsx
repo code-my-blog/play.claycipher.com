@@ -4,6 +4,7 @@ import { ART } from '../assets/art';
 
 interface LandingScreenProps {
   onContinue: () => void;
+  onOpenPrivacy: () => void;
 }
 
 interface InstallPromptEvent extends Event {
@@ -14,7 +15,7 @@ function isStandaloneDisplay(): boolean {
   return window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 }
 
-export function LandingScreen({ onContinue }: LandingScreenProps) {
+export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps) {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(() => isStandaloneDisplay());
 
@@ -59,9 +60,9 @@ export function LandingScreen({ onContinue }: LandingScreenProps) {
           <button type="button" className="btn btn-primary preference-start" onClick={onContinue}>
             <Sparkles size={16} /> Start playing
           </button>
-          <a className="btn" href="/privacy.html">
+          <button type="button" className="btn" onClick={onOpenPrivacy}>
             Privacy &amp; kid safety
-          </a>
+          </button>
         </div>
 
         <section className="landing-section">
@@ -77,7 +78,11 @@ export function LandingScreen({ onContinue }: LandingScreenProps) {
             <li>Every class, lab, chapter, and boss stays open.</li>
           </ul>
           <p className="landing-note">
-            Read the full <a href="/privacy.html">privacy page</a> for account deletion and parent support.
+            Read the full{' '}
+            <button type="button" className="landing-text-btn" onClick={onOpenPrivacy}>
+              privacy page
+            </button>{' '}
+            for account deletion and parent support.
           </p>
         </section>
 

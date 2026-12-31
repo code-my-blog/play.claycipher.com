@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { QuizQuestion } from '../types/game';
 import { CURATED_QUESTIONS } from './questionBank';
 import { pickQuestionDeck, questionKey } from './questionPicker';
-import { createDefaultProgress, recordAnswer, recordAttempt } from './storage';
+import { appendMilestone, restoreMilestone } from './milestones';
+import { createDefaultProgress, mergeProgress, recordAnswer, recordAttempt, resetPreferences } from './storage';
 
 function sampleQuestion(overrides: Partial<QuizQuestion> = {}): QuizQuestion {
   return {
@@ -119,5 +120,88 @@ describe('AstroBubby hard scoring and retakes', () => {
     expect(state.mastery['kinetic-energy']?.level).toBeGreaterThanOrEqual(1);
     expect(state.mastery['chapter:ch-e-force']?.level).toBeGreaterThanOrEqual(1);
     expect(state.fire).toBeGreaterThan(0);
+  });
+
+  it('resets preferences without wiping scores or mastery', () => {
+    let state = createDefaultProgress();
+    const question = sampleQuestion({ id: 'q-reset-keep', prompt: 'Kinetic motion reset check' });
+    state = recordAnswer(state, 'physics', true, 0, question, questionKey(question), 'sprint');
+    state = {
+      ...state,
+      grade: 5,
+      focusSubjects: ['math'],
+      difficulty: 3,
+      negativeMarking: true,
+      preferencesSet: true,
+    };
+    const reset = resetPreferences(state);
+    expect(reset.preferencesSet).toBe(false);
+    expect(reset.grade).toBe(8);
+    expect(reset.difficulty).toBe(1);
+    expect(reset.negativeMarking).toBe(false);
+    expect(reset.focusSubjects).toEqual(['math', 'science', 'english']);
+    expect(reset.overallScore.correct).toBe(1);
+    expect(reset.mastery['kinetic-energy']?.correct).toBeGreaterThan(0);
+    expect(reset.xp).toBe(state.xp);
+  });
+
+  it('restores preferences and play state from a saved milestone', () => {
+    let state = createDefaultProgress();
+    state = { ...state, grade: 6, preferencesSet: true, xp: 40, stars: 2 };
+    state = appendMilestone(state, 'preferences', 'Preferences saved');
+    const milestoneId = state.milestones[0].id;
+    state = { ...state, grade: 10, xp: 200, stars: 9, preferencesSet: true };
+    const restored = restoreMilestone(state, milestoneId);
+    expect(restored?.grade).toBe(6);
+    expect(restored?.xp).toBe(40);
+    expect(restored?.stars).toBe(2);
+    expect(restored?.milestones).toHaveLength(1);
+  });
+
+  it('keeps a local preference reset when cloud progress still has the old choices', () => {
+    const local = resetPreferences({
+      ...createDefaultProgress(),
+      preferencesSet: true,
+      grade: 4,
+      negativeMarking: true,
+    });
+    const merged = mergeProgress(local, {
+      preferencesSet: true,
+      grade: 4,
+      negativeMarking: true,
+      focusSubjects: ['english'],
+    });
+    expect(merged.preferencesSet).toBe(false);
+    expect(merged.preferencesCleared).toBe(true);
+    expect(merged.grade).toBe(8);
+  });
+
+  it('revises a concept with unseen questions and mixes exam subjects', () => {
+    const first = pickQuestionDeck(8, 'combined', {
+      conceptId: 'kinetic-energy',
+      subject: 'physics',
+      count: 3,
+      hardUnseen: true,
+    });
+    expect(first.deck.length).toBeGreaterThan(0);
+    const retake = pickQuestionDeck(8, 'combined', {
+      conceptId: 'kinetic-energy',
+      subject: 'physics',
+      count: 3,
+      seenKeys: first.seenKeys,
+      lastKey: first.lastKey,
+      hardUnseen: true,
+    });
+    const firstKeys = first.deck.map(questionKey);
+    expect(retake.deck.every((question) => !firstKeys.includes(questionKey(question)))).toBe(true);
+
+    const exam = pickQuestionDeck(8, 'combined', {
+      count: 8,
+      focusSubjects: ['math', 'physics', 'english'],
+      hardUnseen: true,
+      difficulty: 2,
+    });
+    expect(exam.deck).toHaveLength(8);
+    expect(exam.deck.every((question) => ['math', 'physics', 'english'].includes(question.subject))).toBe(true);
   });
 });

@@ -5,7 +5,9 @@ import {
   canSignSessions,
   clearSessionCookie,
   createSessionToken,
+  handleNativePreflight,
   hashPassword,
+  nativeSessionToken,
   parseSessionFromReq,
   setSessionCookie,
   verifyPassword,
@@ -19,6 +21,8 @@ function isAuthReady(): boolean {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handleNativePreflight(req, res)) return;
+
   if (!isAuthReady()) {
     return res.status(200).json({
       configured: false,
@@ -121,11 +125,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         `;
       }
 
-      setSessionCookie(res, createSessionToken(id, username));
+      const token = createSessionToken(id, username);
+      setSessionCookie(res, token);
       return res.status(201).json({
         configured: true,
         user: { id, username },
         progress: body.initialProgress ?? null,
+        token: nativeSessionToken(req, token),
       });
     }
 
@@ -144,11 +150,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const progRows = await sql`
         SELECT state_json FROM player_progress WHERE account_id = ${acct.id} LIMIT 1
       `;
-      setSessionCookie(res, createSessionToken(String(acct.id), String(acct.username)));
+      const token = createSessionToken(String(acct.id), String(acct.username));
+      setSessionCookie(res, token);
       return res.status(200).json({
         configured: true,
         user: { id: String(acct.id), username: String(acct.username) },
         progress: progRows[0]?.state_json ?? null,
+        token: nativeSessionToken(req, token),
       });
     }
 

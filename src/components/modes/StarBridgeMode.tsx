@@ -241,7 +241,7 @@ export function StarBridgeMode({
       <div className="battle-stage" style={{ backgroundImage: `url(${ART.arenaBg})` }}>
         <div className="battle-hud-row">
           <div className="hp-panel">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 900, fontSize: '0.8rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 800, fontSize: '13px' }}>
               <span>AstroBubby</span>
               <span className="mono">{heroHp}/100</span>
             </div>
@@ -251,13 +251,13 @@ export function StarBridgeMode({
           </div>
 
           <div style={{ textAlign: 'center', color: '#ffffff' }}>
-            <div className="stat-chip accent" style={{ fontSize: '0.75rem' }}>
+            <div className="stat-chip accent" style={{ fontSize: '12px' }}>
               <Swords size={13} /> {boss.sector}
             </div>
           </div>
 
           <div className="hp-panel">
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 900, fontSize: '0.8rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 800, fontSize: '13px' }}>
               <span>{boss.name}</span>
               <span className="mono">
                 {bossHp}/{boss.maxHp}
@@ -355,7 +355,7 @@ export function StarBridgeMode({
         {isVictory ? (
           <div style={{ textAlign: 'center', padding: '12px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
             <Trophy size={42} color="#f59e0b" />
-            <h2 style={{ margin: 0, fontSize: '1.35rem' }}>{boss.name} Cleared! (+50 Bonus XP)</h2>
+            <h2 style={{ margin: 0, fontSize: '22px' }}>{boss.name} Cleared! (+50 Bonus XP)</h2>
             <div className="score-panel">
               <div><strong>{battleScore}</strong><span>This battle</span></div>
               <div><strong>{formatScore(modeScore)}</strong><span>Bridge total</span></div>
@@ -373,7 +373,7 @@ export function StarBridgeMode({
         ) : currentQ ? (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
+              <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
                 <Shield size={13} style={{ verticalAlign: 'middle' }} /> {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • 30 DMG
               </span>
               <button type="button" className="btn btn-sm btn-accent" onClick={() => setShowHint(true)}>
@@ -381,7 +381,7 @@ export function StarBridgeMode({
               </button>
             </div>
 
-            <h2 style={{ margin: '0 0 8px', fontSize: '1.1rem', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
+            <h2 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
 
             {currentQ.formula && (
               <div className="formula-box">

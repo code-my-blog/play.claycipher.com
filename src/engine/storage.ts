@@ -1,6 +1,7 @@
 import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../types/game';
 import { applyAdaptiveResult } from './adaptive';
 import { applyMastery, conceptsForQuestion } from './mastery';
+import { mergeMilestones, normalizeMilestones } from './milestones';
 import {
   addAttemptCount,
   addAttemptResult,
@@ -43,6 +44,7 @@ export function createDefaultProgress(): PlayerProgress {
     soundEnabled: true,
     landingSeen: false,
     preferencesSet: false,
+    preferencesCleared: false,
     focusSubjects: ['math', 'science', 'english'],
     difficulty: 1,
     negativeMarking: false,
@@ -56,6 +58,7 @@ export function createDefaultProgress(): PlayerProgress {
     subjectScores: {},
     chapterScores: {},
     modeScores: {},
+    milestones: [],
   };
 }
 
@@ -70,7 +73,9 @@ export function loadProgress(): PlayerProgress {
       ...parsed,
       // Returning players who already have a save should not be forced through first-visit again.
       landingSeen: parsed.landingSeen ?? Boolean(parsed.preferencesSet ?? true),
-      preferencesSet: parsed.preferencesSet ?? true,
+      preferencesSet:
+        parsed.preferencesCleared && parsed.preferencesSet !== true ? false : (parsed.preferencesSet ?? true),
+      preferencesCleared: Boolean(parsed.preferencesCleared) && parsed.preferencesSet !== true,
       focusSubjects: parsed.focusSubjects?.length ? parsed.focusSubjects : defaults.focusSubjects,
       difficulty: parsed.difficulty ?? defaults.difficulty,
       negativeMarking: Boolean(parsed.negativeMarking),
@@ -94,6 +99,7 @@ export function loadProgress(): PlayerProgress {
         ...structuredClone(EMPTY_SUBJECT_STATS),
         ...(parsed.subjectStats ?? {}),
       },
+      milestones: normalizeMilestones(parsed.milestones),
     };
   } catch {
     return createDefaultProgress();
@@ -112,6 +118,21 @@ export function resetProgress(): PlayerProgress {
   const fresh = createDefaultProgress();
   saveProgress(fresh);
   return fresh;
+}
+
+export function resetPreferences(progress: PlayerProgress): PlayerProgress {
+  const defaults = createDefaultProgress();
+  return {
+    ...progress,
+    grade: defaults.grade,
+    focusSubjects: [...defaults.focusSubjects],
+    difficulty: defaults.difficulty,
+    negativeMarking: defaults.negativeMarking,
+    adaptiveLevels: {},
+    preferencesSet: false,
+    preferencesCleared: true,
+    landingSeen: true,
+  };
 }
 
 export function rememberQuestions(prev: PlayerProgress, keys: string[], lastKey: string | null): PlayerProgress {
@@ -263,13 +284,51 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
     chapterScores: mergeScoreMaps(local.chapterScores, remote.chapterScores),
     modeScores: mergeScoreMaps(local.modeScores, remote.modeScores),
     mastery: mergeMastery(local.mastery, remote.mastery),
-    adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
-    negativeMarking: Boolean(local.negativeMarking || remote.negativeMarking),
     completedChapters: unionKeys(local.completedChapters, remote.completedChapters, 200),
     completedLabs: unionKeys(local.completedLabs, remote.completedLabs, 200),
     defeatedBosses: unionKeys(local.defeatedBosses, remote.defeatedBosses, 50),
     landingSeen: Boolean(local.landingSeen || remote.landingSeen || local.preferencesSet || remote.preferencesSet),
-    preferencesSet: Boolean(local.preferencesSet || remote.preferencesSet),
+    milestones: mergeMilestones(local.milestones, remote.milestones),
+    ...mergedPreferences(local, remote),
+  };
+}
+
+function mergedPreferences(
+  local: PlayerProgress,
+  remote: Partial<PlayerProgress>
+): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'adaptiveLevels'> {
+  const localCleared = Boolean(local.preferencesCleared) && !local.preferencesSet;
+  const remoteCleared = Boolean(remote.preferencesCleared) && !remote.preferencesSet;
+  if (localCleared) {
+    return {
+      preferencesSet: false,
+      preferencesCleared: true,
+      grade: local.grade,
+      focusSubjects: local.focusSubjects,
+      difficulty: local.difficulty,
+      negativeMarking: local.negativeMarking,
+      adaptiveLevels: local.adaptiveLevels ?? {},
+    };
+  }
+  if (!local.preferencesSet && remote.preferencesSet) {
+    return {
+      preferencesSet: true,
+      preferencesCleared: false,
+      grade: remote.grade ?? local.grade,
+      focusSubjects: remote.focusSubjects?.length ? remote.focusSubjects : local.focusSubjects,
+      difficulty: remote.difficulty ?? local.difficulty,
+      negativeMarking: Boolean(remote.negativeMarking),
+      adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
+    };
+  }
+  return {
+    preferencesSet: Boolean(local.preferencesSet || remote.preferencesSet) && !remoteCleared,
+    preferencesCleared: remoteCleared,
+    grade: local.preferencesSet ? local.grade : (remote.grade ?? local.grade),
+    focusSubjects: local.preferencesSet ? local.focusSubjects : (remote.focusSubjects ?? local.focusSubjects),
+    difficulty: local.preferencesSet ? local.difficulty : (remote.difficulty ?? local.difficulty),
+    negativeMarking: local.preferencesSet ? local.negativeMarking : Boolean(remote.negativeMarking),
+    adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
   };
 }
 

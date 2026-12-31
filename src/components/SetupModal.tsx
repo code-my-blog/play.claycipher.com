@@ -23,7 +23,10 @@ interface SetupModalProps {
   onUpdate: (patch: Partial<PlayerProgress>) => void;
   onImportState: (imported: PlayerProgress) => void;
   onReset: () => void;
+  onResetPreferences: () => void;
+  onRestoreMilestone: (milestoneId: string) => void;
   onClose: () => void;
+  onOpenPrivacy: () => void;
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -43,7 +46,10 @@ export function SetupModal({
   onUpdate,
   onImportState,
   onReset,
+  onResetPreferences,
+  onRestoreMilestone,
   onClose,
+  onOpenPrivacy,
 }: SetupModalProps) {
   const [tab, setTab] = useState<'profile' | 'class' | 'stats'>(initialTab);
   const [nameInput, setNameInput] = useState(progress.playerName);
@@ -58,6 +64,8 @@ export function SetupModal({
   const [copied, setCopied] = useState(false);
   const [restoreCode, setRestoreCode] = useState('');
   const [restoreMsg, setRestoreMsg] = useState('');
+  const [confirmPreferenceReset, setConfirmPreferenceReset] = useState(false);
+  const [pendingMilestoneId, setPendingMilestoneId] = useState<string | null>(null);
 
   const { level, currentXp, nextLevelXp } = getLevelFromXp(progress.xp);
 
@@ -173,7 +181,7 @@ export function SetupModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="AstroBubby Settings">
       <div className="modal-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h2 style={{ margin: 0, fontSize: '1.25rem' }}>AstroBubby Setup</h2>
+          <h2 style={{ margin: 0, fontSize: '20px' }}>AstroBubby Setup</h2>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close settings">
             <X size={16} />
           </button>
@@ -208,7 +216,7 @@ export function SetupModal({
         {tab === 'class' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
                 Pick Any Class (Open Play — Switch Anytime)
               </div>
               <div className="grade-grid">
@@ -217,7 +225,7 @@ export function SetupModal({
                     key={g}
                     type="button"
                     className={`grade-btn ${progress.grade === g ? 'active' : ''}`}
-                    onClick={() => onUpdate({ grade: g })}
+                    onClick={() => onUpdate({ grade: g, preferencesSet: true, preferencesCleared: false })}
                   >
                     Class {g}
                   </button>
@@ -226,7 +234,7 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Subjects to focus on</div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Subjects to focus on</div>
               <div className="preference-chip-row">
                 {getSubjectsForGrade(progress.grade).map((subject) => {
                   const active = progress.focusSubjects.includes(subject);
@@ -239,7 +247,11 @@ export function SetupModal({
                         const next = active
                           ? progress.focusSubjects.filter((item) => item !== subject)
                           : [...progress.focusSubjects, subject];
-                        onUpdate({ focusSubjects: next.length > 0 ? next : progress.focusSubjects, preferencesSet: true });
+                        onUpdate({
+                          focusSubjects: next.length > 0 ? next : progress.focusSubjects,
+                          preferencesSet: true,
+                          preferencesCleared: false,
+                        });
                       }}
                     >
                       {SUBJECT_META[subject].label}
@@ -250,8 +262,8 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Starting difficulty</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Starting difficulty</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
                 Questions adapt after each answer. Changing this resets the starting point.
               </div>
               <div className="difficulty-grid">
@@ -260,7 +272,7 @@ export function SetupModal({
                     key={item.id}
                     type="button"
                     className={`lab-pick-card ${progress.difficulty === item.id ? 'active' : ''}`}
-                    onClick={() => onUpdate({ difficulty: item.id, adaptiveLevels: {}, preferencesSet: true })}
+                    onClick={() => onUpdate({ difficulty: item.id, adaptiveLevels: {}, preferencesSet: true, preferencesCleared: false })}
                   >
                     {item.label}
                   </button>
@@ -269,22 +281,22 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Negative marking</div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Negative marking</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
                 Off by default. When on, a wrong scored answer subtracts 1 point. Content stays open either way.
               </div>
               <div className="preference-chip-row">
                 <button
                   type="button"
                   className={`subject-chip ${!progress.negativeMarking ? 'active' : ''}`}
-                  onClick={() => onUpdate({ negativeMarking: false, preferencesSet: true })}
+                  onClick={() => onUpdate({ negativeMarking: false, preferencesSet: true, preferencesCleared: false })}
                 >
                   Off
                 </button>
                 <button
                   type="button"
                   className={`subject-chip ${progress.negativeMarking ? 'active' : ''}`}
-                  onClick={() => onUpdate({ negativeMarking: true, preferencesSet: true })}
+                  onClick={() => onUpdate({ negativeMarking: true, preferencesSet: true, preferencesCleared: false })}
                 >
                   On, minus 1
                 </button>
@@ -292,7 +304,7 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>
                 Curriculum Track (Under the Hood)
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -303,11 +315,32 @@ export function SetupModal({
                     className={`lab-pick-card ${progress.board === b ? 'active' : ''}`}
                     onClick={() => onUpdate({ board: b })}
                   >
-                    <div style={{ fontWeight: 800, fontSize: '0.88rem' }}>{BOARD_LABELS[b].name}</div>
-                    <div style={{ fontSize: '0.76rem', opacity: 0.8 }}>{BOARD_LABELS[b].detail}</div>
+                    <div style={{ fontWeight: 800, fontSize: '15px' }}>{BOARD_LABELS[b].name}</div>
+                    <div style={{ fontSize: '13px', opacity: 0.8 }}>{BOARD_LABELS[b].detail}</div>
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="settings-confirm-card">
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
+              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                Start the first-visit questions again. This clears saved subject, class, difficulty, and negative marking. Scores, mastery, and local guest progress stay as they are.
+              </p>
+              {!confirmPreferenceReset ? (
+                <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
+                  Reset preferences
+                </button>
+              ) : (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-sm btn-coral" onClick={onResetPreferences}>
+                    Yes, ask me again
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(false)}>
+                    Keep current preferences
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -324,7 +357,7 @@ export function SetupModal({
             {cloudConfigured ? (
               <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-ink)', background: 'var(--bg-subtle)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '0.9rem' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: '15px' }}>
                     <Cloud size={16} color="#0057ff" /> Cloud Save Account
                   </span>
                   {cloudUser && (
@@ -336,7 +369,7 @@ export function SetupModal({
 
                 {cloudUser ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#15803d' }}>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#15803d' }}>
                       Signed in as <strong>@{cloudUser.username}</strong> — stars, XP, and completed levels sync automatically.
                     </div>
                     {!confirmDelete ? (
@@ -352,7 +385,7 @@ export function SetupModal({
                       </button>
                     ) : (
                       <form onSubmit={handleDeleteAccount} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700 }}>
                           Delete the cloud account @{cloudUser.username}? Progress saved on this device stays, and guest play still works.
                         </div>
                         <input
@@ -442,11 +475,11 @@ export function SetupModal({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)' }}>
                   <CloudOff size={14} /> Local device save active (Cloud accounts enable automatically once Neon DATABASE_URL is set on Vercel)
                 </div>
                 <div>
-                  <label htmlFor="explorer-name-input" style={{ display: 'block', fontWeight: 800, fontSize: '0.86rem', marginBottom: 6 }}>
+                  <label htmlFor="explorer-name-input" style={{ display: 'block', fontWeight: 800, fontSize: '14px', marginBottom: 6 }}>
                     Explorer Nickname
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
@@ -462,7 +495,7 @@ export function SetupModal({
                         padding: '10px 12px',
                         borderRadius: 10,
                         border: '2px solid var(--border-ink)',
-                        fontSize: '0.9rem',
+                        fontSize: '15px',
                         fontWeight: 700,
                       }}
                     />
@@ -475,7 +508,7 @@ export function SetupModal({
             )}
 
             <div style={{ padding: 14, borderRadius: 12, border: '2px solid var(--border-soft)', background: 'var(--bg-subtle)' }}>
-              <div style={{ fontWeight: 800, fontSize: '0.86rem', marginBottom: 6 }}>
+              <div style={{ fontWeight: 800, fontSize: '14px', marginBottom: 6 }}>
                 Portable Save Code (Works Offline Too)
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -488,7 +521,7 @@ export function SetupModal({
                     padding: '8px 10px',
                     borderRadius: 8,
                     border: '1.5px solid var(--border-soft)',
-                    fontSize: '0.74rem',
+                    fontSize: '12px',
                     fontFamily: 'var(--font-mono)',
                   }}
                 />
@@ -509,14 +542,14 @@ export function SetupModal({
                     padding: '8px 10px',
                     borderRadius: 8,
                     border: '1.5px solid var(--border-soft)',
-                    fontSize: '0.78rem',
+                    fontSize: '13px',
                   }}
                 />
                 <button type="button" className="btn btn-sm" onClick={handleRestore}>
                   <Upload size={14} /> Restore
                 </button>
               </div>
-              {restoreMsg && <div style={{ marginTop: 8, fontSize: '0.8rem', fontWeight: 700 }}>{restoreMsg}</div>}
+              {restoreMsg && <div style={{ marginTop: 8, fontSize: '13px', fontWeight: 700 }}>{restoreMsg}</div>}
             </div>
           </div>
         )}
@@ -526,13 +559,13 @@ export function SetupModal({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontWeight: 800, fontSize: '1rem' }}>
+                <div style={{ fontWeight: 800, fontSize: '16px' }}>
                   Level {level} • Overall {formatScore(progress.overallScore)}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                   {currentXp} / {nextLevelXp} XP to Level {level + 1} • Best Streak: {progress.bestStreak} • Fire {progress.fire ?? 0}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 4 }}>
                   Scores add up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
                 </div>
               </div>
@@ -555,8 +588,8 @@ export function SetupModal({
                       background: 'var(--bg-subtle)',
                     }}
                   >
-                    <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>{SUBJECT_META[sub].label}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    <div style={{ fontWeight: 800, fontSize: '14px' }}>{SUBJECT_META[sub].label}</div>
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                       {st.answered === 0
                         ? 'Not played yet'
                         : `${formatScore(progress.subjectScores?.[sub] ?? { correct: st.correct, attempted: st.answered, attempts: 0, points: st.correct })} stored (${pct}%)`}
@@ -567,7 +600,7 @@ export function SetupModal({
             </div>
 
             <div>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', marginBottom: 8 }}>Mastery</div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Mastery</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {CONCEPTS.map((concept) => {
                   const entry = progress.mastery?.[concept.id];
@@ -581,8 +614,8 @@ export function SetupModal({
                         background: 'var(--bg-subtle)',
                       }}
                     >
-                      <div style={{ fontWeight: 800, fontSize: '0.84rem' }}>{concept.label}</div>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontWeight: 800, fontSize: '14px' }}>{concept.label}</div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
                         {entry ? `${masteryLabel(entry.level)} • ${entry.correct} scored` : 'Play to earn stars'}
                       </div>
                     </div>
@@ -590,13 +623,60 @@ export function SetupModal({
                 })}
               </div>
             </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Saved milestones</div>
+              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                AstroBubby saves a milestone when preferences are set or changed, a game or revision round finishes, or a topic reaches Streak master. Restoring one returns preferences and play progress to that saved point.
+              </p>
+              {(progress.milestones ?? []).length === 0 ? (
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No milestones yet. Play or save preferences to create the first one.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {(progress.milestones ?? []).map((milestone) => (
+                    <div key={milestone.id} className="milestone-card">
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '14px' }}>{milestone.label}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                          {new Date(milestone.savedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+                        </div>
+                      </div>
+                      {pendingMilestoneId === milestone.id ? (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button type="button" className="btn btn-sm btn-coral" onClick={() => onRestoreMilestone(milestone.id)}>
+                            Yes, restore
+                          </button>
+                          <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(null)}>
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" className="btn btn-sm" onClick={() => setPendingMilestoneId(milestone.id)}>
+                          Restore
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {pendingMilestoneId && (
+                <p style={{ margin: '8px 0 0', fontSize: '13px', fontWeight: 700 }}>
+                  Restore this milestone? Preferences and play progress will go back to that saved point.
+                </p>
+              )}
+            </div>
           </div>
         )}
 
         <div style={{ marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+          <button
+            type="button"
+            className="landing-text-btn"
+            onClick={onOpenPrivacy}
+            style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)' }}
+          >
             Privacy &amp; Kid Safety
-          </a>
+          </button>
           <button type="button" className="btn btn-primary" onClick={onClose}>
             Done &amp; Play
           </button>

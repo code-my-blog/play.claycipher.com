@@ -8,7 +8,7 @@ export type SubjectId = 'math' | 'science' | 'physics' | 'chemistry' | 'biology'
 
 export type ThemeId = 'cosmic' | 'toybox' | 'pixel';
 
-export type GameModeId = 'lab' | 'sprint' | 'bridge';
+export type GameModeId = 'lab' | 'sprint' | 'bridge' | 'revise' | 'exam';
 
 export type DifficultyId = 1 | 2 | 3;
 
@@ -113,6 +113,16 @@ export interface BossProfile {
   subjects: SubjectId[];
 }
 
+export type MilestoneReason = 'preferences' | 'game' | 'mastery' | 'reset';
+
+export interface PlayMilestone {
+  id: string;
+  savedAt: number;
+  reason: MilestoneReason;
+  label: string;
+  snapshot: Omit<PlayerProgress, 'milestones'>;
+}
+
 export interface PlayerProgress {
   onboarded: boolean;
   playerName: string;
@@ -133,6 +143,7 @@ export interface PlayerProgress {
   soundEnabled: boolean;
   landingSeen: boolean;
   preferencesSet: boolean;
+  preferencesCleared: boolean;
   focusSubjects: SubjectId[];
   difficulty: DifficultyId;
   negativeMarking: boolean;
@@ -146,4 +157,5 @@ export interface PlayerProgress {
   subjectScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
   chapterScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
   modeScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
+  milestones: PlayMilestone[];
 }

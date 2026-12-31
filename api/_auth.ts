@@ -87,7 +87,56 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
   }
 }
 
+const NATIVE_APP_ORIGINS = new Set([
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
+  'ionic://localhost',
+]);
+
+export function requestOrigin(req: Pick<VercelRequest, 'headers'>): string | null {
+  const origin = req.headers.origin;
+  const value = Array.isArray(origin) ? origin[0] : origin;
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+export function isNativeAppOrigin(origin: string | null): boolean {
+  return Boolean(origin && NATIVE_APP_ORIGINS.has(origin));
+}
+
+export function applyNativeCors(req: VercelRequest, res: VercelResponse): boolean {
+  const origin = requestOrigin(req);
+  if (!isNativeAppOrigin(origin) || !origin) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Credentials', 'true');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
+  res.setHeader('Vary', 'Origin');
+  return true;
+}
+
+export function handleNativePreflight(req: VercelRequest, res: VercelResponse): boolean {
+  applyNativeCors(req, res);
+  if (req.method !== 'OPTIONS') return false;
+  res.status(204).end();
+  return true;
+}
+
+export function nativeSessionToken(req: VercelRequest, token: string): string | undefined {
+  return isNativeAppOrigin(requestOrigin(req)) ? token : undefined;
+}
+
+function bearerToken(req: VercelRequest): string | undefined {
+  const header = req.headers.authorization;
+  const value = Array.isArray(header) ? header[0] : header;
+  if (typeof value !== 'string') return undefined;
+  const match = value.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || undefined;
+}
+
 export function parseSessionFromReq(req: VercelRequest): SessionPayload | null {
+  const fromBearer = verifySessionToken(bearerToken(req));
+  if (fromBearer) return fromBearer;
   const cookieHeader = req.headers.cookie;
   if (!cookieHeader) return null;
   const cookies = Object.fromEntries(

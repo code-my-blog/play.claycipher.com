@@ -12,6 +12,8 @@ const MODE_TITLES: Record<GameModeId, string> = {
   lab: 'Lab Deck',
   sprint: 'Orbit Sprint',
   bridge: 'Star Bridge',
+  revise: 'Revise',
+  exam: 'Exam Prep',
 };
 
 export function TopHud({ progress, onOpenSettings }: TopHudProps) {

@@ -77,11 +77,11 @@ export function LabDeckMode({
                 className={`lab-pick-card ${lab.id === activeLab.id ? 'active' : ''}`}
                 onClick={() => setSelectedId(lab.id)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', fontWeight: 800, opacity: 0.85 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: 800, opacity: 0.85 }}>
                   <span>{meta.tag}</span>
                   {done && <CheckCircle2 size={14} color="#16a34a" />}
                 </div>
-                <div style={{ fontWeight: 800, fontSize: '0.88rem', marginTop: 3 }}>{lab.title}</div>
+                <div style={{ fontWeight: 800, fontSize: '15px', marginTop: 3 }}>{lab.title}</div>
               </button>
             );
           })}
@@ -161,7 +161,7 @@ function LabAssistFooter({
         </div>
       )}
       {solved && alreadyScored ? (
-        <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+        <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted)' }}>
           Practice replay. The stored lab total stays the same.
         </p>
       ) : null}
@@ -228,8 +228,8 @@ function ChemBalancerWorkbench({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.2rem' }}>{puzzle.title}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>{puzzle.subtitle}</p>
+        <h2 style={{ margin: 0, fontSize: '19px' }}>{puzzle.title}</h2>
+        <p style={{ margin: '4px 0 0', fontSize: '15px', color: 'var(--text-muted)' }}>{puzzle.subtitle}</p>
       </div>
 
       {/* Live Visual Balance Beam */}
@@ -274,7 +274,7 @@ function ChemBalancerWorkbench({
         {puzzle.terms.map((term, idx) => (
           <div key={term.formula + idx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {idx > 0 && (
-              <span style={{ fontSize: '1.35rem', fontWeight: 900 }}>
+              <span style={{ fontSize: '22px', fontWeight: 800 }}>
                 {puzzle.terms[idx - 1].side === 'L' && term.side === 'R' ? '→' : '+'}
               </span>
             )}
@@ -292,15 +292,15 @@ function ChemBalancerWorkbench({
               <button type="button" className="btn btn-sm" onClick={() => adjust(idx, -1)} aria-label={`Decrease ${term.name}`}>
                 −
               </button>
-              <span className="mono" style={{ minWidth: 22, textAlign: 'center', fontSize: '1.15rem', fontWeight: 900 }}>
+              <span className="mono" style={{ minWidth: 22, textAlign: 'center', fontSize: '18px', fontWeight: 800 }}>
                 {coeffs[idx]}
               </span>
               <button type="button" className="btn btn-sm btn-accent" onClick={() => adjust(idx, 1)} aria-label={`Increase ${term.name}`}>
                 +
               </button>
               <div style={{ paddingLeft: 4 }}>
-                <div style={{ fontWeight: 900, fontSize: '1.1rem', lineHeight: 1 }}>{term.formula}</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>{term.name}</div>
+                <div style={{ fontWeight: 800, fontSize: '18px', lineHeight: 1 }}>{term.formula}</div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 700 }}>{term.name}</div>
               </div>
             </div>
           </div>
@@ -392,8 +392,8 @@ function ForceBalanceWorkbench({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.2rem' }}>{puzzle.title}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>{puzzle.scenario}</p>
+        <h2 style={{ margin: 0, fontSize: '19px' }}>{puzzle.title}</h2>
+        <p style={{ margin: '4px 0 0', fontSize: '15px', color: 'var(--text-muted)' }}>{puzzle.scenario}</p>
       </div>
 
       <div style={{ background: 'var(--bg-subtle)', border: '2px solid var(--border-ink)', borderRadius: 'var(--radius-md)', padding: 16 }}>
@@ -424,7 +424,7 @@ function ForceBalanceWorkbench({
 
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 18, alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <strong style={{ fontSize: '0.86rem' }}>Left Thruster:</strong>
+          <strong style={{ fontSize: '14px' }}>Left Thruster:</strong>
           <button
             type="button"
             className="btn btn-sm"
@@ -433,7 +433,7 @@ function ForceBalanceWorkbench({
           >
             −
           </button>
-          <span className="mono" style={{ minWidth: 44, textAlign: 'center', fontWeight: 900 }}>
+          <span className="mono" style={{ minWidth: 44, textAlign: 'center', fontWeight: 800 }}>
             {leftF} N
           </span>
           <button
@@ -447,7 +447,7 @@ function ForceBalanceWorkbench({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <strong style={{ fontSize: '0.86rem' }}>Right Thruster:</strong>
+          <strong style={{ fontSize: '14px' }}>Right Thruster:</strong>
           <button
             type="button"
             className="btn btn-sm"
@@ -456,7 +456,7 @@ function ForceBalanceWorkbench({
           >
             −
           </button>
-          <span className="mono" style={{ minWidth: 44, textAlign: 'center', fontWeight: 900 }}>
+          <span className="mono" style={{ minWidth: 44, textAlign: 'center', fontWeight: 800 }}>
             {rightF} N
           </span>
           <button
@@ -550,10 +550,10 @@ function RupeeMarketWorkbench({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
+          <h2 style={{ margin: 0, fontSize: '19px' }}>
             {puzzle.itemEmoji} Buy the {puzzle.itemName} for ₹{puzzle.targetRupees}!
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+          <p style={{ margin: '4px 0 0', fontSize: '14px', color: 'var(--text-muted)' }}>
             Tap coins below to build exact Indian Rupee change (practice puzzle — never real money).
           </p>
         </div>
@@ -564,8 +564,8 @@ function RupeeMarketWorkbench({
             borderRadius: 'var(--radius-md)',
             border: '2.5px solid var(--border-ink)',
             background: total === puzzle.targetRupees ? '#dcfce7' : 'var(--btn-accent-bg)',
-            fontWeight: 900,
-            fontSize: '1.1rem',
+            fontWeight: 800,
+            fontSize: '18px',
           }}
         >
           ₹{total} / ₹{puzzle.targetRupees}
@@ -587,7 +587,7 @@ function RupeeMarketWorkbench({
         }}
       >
         {tray.length === 0 ? (
-          <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+          <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontWeight: 600 }}>
             Tap coins below to place them on your tray...
           </span>
         ) : (
@@ -689,9 +689,9 @@ function SentenceForgeWorkbench({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.2rem' }}>{puzzle.title}</h2>
-        <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>{puzzle.instruction}</p>
-        <div className="formula-box" style={{ fontSize: '1rem', fontWeight: 800 }}>
+        <h2 style={{ margin: 0, fontSize: '19px' }}>{puzzle.title}</h2>
+        <p style={{ margin: '4px 0 0', fontSize: '15px', color: 'var(--text-muted)' }}>{puzzle.instruction}</p>
+        <div className="formula-box" style={{ fontSize: '16px', fontWeight: 800 }}>
           “{puzzle.sourceSentence}”
         </div>
       </div>
@@ -711,7 +711,7 @@ function SentenceForgeWorkbench({
         }}
       >
         {chosen.length === 0 ? (
-          <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+          <span style={{ fontSize: '14px', color: 'var(--text-muted)', fontWeight: 600 }}>
             Tap word tiles below in order...
           </span>
         ) : (

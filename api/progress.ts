@@ -1,8 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { canSignSessions, parseSessionFromReq } from './_auth.js';
+import { canSignSessions, handleNativePreflight, parseSessionFromReq } from './_auth.js';
 import { ensureSchema, getSql, isDbConfigured } from './_db.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (handleNativePreflight(req, res)) return;
+
   if (!isDbConfigured() || !canSignSessions()) {
     return res.status(200).json({ configured: false, saved: false });
   }

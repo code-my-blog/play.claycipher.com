@@ -113,13 +113,31 @@
   box-sizing: border-box;
 }
 
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   min-height: 100%;
   font-family: var(--font-body);
+  font-weight: 500;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
   -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 .app-shell {
@@ -148,13 +166,24 @@ body {
 h1,
 .display-font {
   font-family: var(--active-font-display);
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 
 h2,
 h3 {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
+}
+
+[data-theme='pixel'] h1,
+[data-theme='pixel'] h2,
+[data-theme='pixel'] h3,
+[data-theme='pixel'] .display-font,
+[data-theme='pixel'] .brand-title {
+  font-family: var(--font-pixel);
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
 }
 
 .mono {
@@ -204,13 +233,13 @@ h3 {
 
 .brand-title {
   font-family: var(--active-font-display);
-  font-size: 1.15rem;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .brand-sub {
-  font-size: 0.74rem;
+  font-size: 13px;
   color: var(--text-on-bg-muted);
   font-weight: 600;
 }
@@ -231,7 +260,7 @@ h3 {
   border: 2px solid var(--border-ink);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 800;
   line-height: 1;
 }
@@ -279,7 +308,7 @@ h3 {
   background: var(--bg-card);
   color: var(--text-main);
   font-family: var(--active-font-body);
-  font-size: 0.88rem;
+  font-size: 15px;
   font-weight: 800;
   box-shadow: var(--btn-shadow);
   cursor: pointer;
@@ -324,7 +353,7 @@ h3 {
 .btn-sm {
   min-height: 36px;
   padding: 6px 12px;
-  font-size: 0.78rem;
+  font-size: 13px;
 }
 
 .btn-active {
@@ -376,14 +405,14 @@ h3 {
 
 .scene-banner-title {
   margin: 0;
-  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+  font-size: clamp(22px, 2.4vw, 27px);
   font-weight: 700;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 .scene-banner-sub {
   margin: 3px 0 0;
-  font-size: 0.84rem;
+  font-size: 14px;
   color: #e2e8f0;
   font-weight: 600;
 }
@@ -413,7 +442,7 @@ h3 {
   border: 2px solid var(--border-ink);
   background: var(--bg-subtle);
   color: var(--text-main);
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.08s ease;
@@ -446,7 +475,7 @@ h3 {
   border: 2.5px solid var(--border-ink);
   background: var(--bg-elevated);
   color: var(--text-main);
-  font-size: 0.92rem;
+  font-size: 15px;
   font-weight: 700;
   box-shadow: 0 3px 0 var(--border-ink);
   cursor: pointer;
@@ -487,8 +516,8 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 900;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 /* Formula Showcase Box */
@@ -499,7 +528,7 @@ h3 {
   border: 2px solid var(--border-soft);
   background: var(--bg-subtle);
   text-align: center;
-  font-size: 1.25rem;
+  font-size: 20px;
   color: var(--text-main);
   overflow-x: auto;
 }
@@ -511,7 +540,7 @@ h3 {
   border-radius: var(--radius-sm);
   border: 2px solid var(--border-ink);
   background: var(--bg-subtle);
-  font-size: 0.88rem;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -646,8 +675,8 @@ h3 {
   border: 3px solid var(--border-ink);
   background: linear-gradient(145deg, #fde047, #f59e0b);
   color: #0f172a;
-  font-weight: 900;
-  font-size: 1rem;
+  font-weight: 800;
+  font-size: 16px;
   box-shadow: 0 4px 0 var(--border-ink);
   cursor: pointer;
   transition: transform 0.08s ease;
@@ -696,7 +725,7 @@ h3 {
   background: var(--bg-subtle);
   color: var(--text-main);
   font-weight: 800;
-  font-size: 0.85rem;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -803,7 +832,7 @@ h3 {
 
 .landing-hero h1 {
   margin: 0;
-  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  font-size: clamp(28px, 4vw, 36px);
 }
 
 .landing-actions {
@@ -829,7 +858,7 @@ h3 {
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 .landing-list {
@@ -837,8 +866,8 @@ h3 {
   padding-left: 18px;
   display: grid;
   gap: 6px;
-  font-size: 0.92rem;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .landing-list li {
@@ -849,8 +878,61 @@ h3 {
 .landing-disclaimer {
   margin: 10px 0 0;
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: 14px;
   line-height: 1.45;
+}
+
+.landing-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--c-blue);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.privacy-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background:
+    linear-gradient(180deg, rgba(11, 21, 48, 0.42), rgba(11, 21, 48, 0.86)),
+    url('./assets/art/orbit-bg.webp') center / cover;
+}
+
+.privacy-card {
+  width: min(760px, 100%);
+  margin: 12px auto 24px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: var(--border-w) solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-shadow);
+  padding: 22px;
+}
+
+.privacy-card h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+.privacy-card h2 {
+  margin: 18px 0 8px;
+  font-size: 18px;
+}
+
+.privacy-card p {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.privacy-card .btn {
+  margin-top: 12px;
 }
 
 .landing-store-grid {
@@ -870,7 +952,7 @@ h3 {
 .landing-store-card span {
   display: block;
   margin: 6px 0 0;
-  font-size: 0.82rem;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -919,7 +1001,7 @@ h3 {
 
 .preference-kicker {
   margin: 0 0 4px;
-  font-size: 0.78rem;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -928,13 +1010,13 @@ h3 {
 
 .preference-hero h1 {
   margin: 0;
-  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-size: clamp(22px, 3vw, 29px);
 }
 
 .preference-lead {
   margin: 6px 0 0;
   color: var(--text-muted);
-  font-size: 0.92rem;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -944,7 +1026,7 @@ h3 {
 
 .preference-block h2 {
   margin: 0 0 8px;
-  font-size: 0.95rem;
+  font-size: 16px;
 }
 
 .preference-chip-row,
@@ -967,6 +1049,22 @@ h3 {
   flex: 1 1 auto;
 }
 
+.settings-confirm-card,
+.milestone-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid var(--border-soft);
+  background: var(--bg-subtle);
+}
+
+.milestone-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 .score-panel {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -984,13 +1082,13 @@ h3 {
 
 .score-panel strong {
   display: block;
-  font-size: 1.2rem;
+  font-size: 20px;
 }
 
 .score-panel span {
   display: block;
   margin-top: 2px;
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 800;
   color: var(--text-muted);
 }
@@ -1047,7 +1145,7 @@ h3 {
   .hp-panel {
     min-width: 125px;
     padding: 6px 9px;
-    font-size: 0.78rem;
+    font-size: 13px;
   }
 }
 
@@ -1065,7 +1163,7 @@ h3 {
     align-items: flex-start;
   }
   .brand-title {
-    font-size: 1.02rem;
+    font-size: 16px;
   }
   .preference-hero,
   .landing-hero {

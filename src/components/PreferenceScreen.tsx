@@ -53,6 +53,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
       negativeMarking,
       adaptiveLevels: {},
       preferencesSet: true,
+      preferencesCleared: false,
       onboarded: true,
     });
   }
@@ -117,7 +118,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
                 onClick={() => setDifficulty(item.id)}
               >
                 <div style={{ fontWeight: 800 }}>{item.label}</div>
-                <div style={{ fontSize: '0.78rem', opacity: 0.85, marginTop: 4 }}>{item.detail}</div>
+                <div style={{ fontSize: '13px', opacity: 0.85, marginTop: 4 }}>{item.detail}</div>
               </button>
             ))}
           </div>

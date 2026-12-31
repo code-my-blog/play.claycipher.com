@@ -7,7 +7,10 @@ import {
   getClientIp,
   getSessionSecret,
   hashPassword,
+  isNativeAppOrigin,
   isProductionRuntime,
+  nativeSessionToken,
+  parseSessionFromReq,
   resetAuthRateLimitForTests,
   verifyPassword,
   verifySessionToken,
@@ -119,5 +122,16 @@ describe('AstroBubby Save-Progress Auth Crypto', () => {
 
     expect(consumeAuthRateLimit('auth:198.51.100.4', now).allowed).toBe(true);
     expect(consumeAuthRateLimit('auth:203.0.113.9', now + 10 * 60 * 1000).allowed).toBe(true);
+  });
+
+  it('accepts native app origins and bearer sessions without exposing tokens to the website', () => {
+    expect(isNativeAppOrigin('https://localhost')).toBe(true);
+    expect(isNativeAppOrigin('capacitor://localhost')).toBe(true);
+    expect(isNativeAppOrigin('https://play.claycipher.com')).toBe(false);
+
+    const token = createSessionToken('user-123', 'aarav_star');
+    expect(parseSessionFromReq({ headers: { authorization: `Bearer ${token}` } } as never)?.username).toBe('aarav_star');
+    expect(nativeSessionToken({ headers: { origin: 'https://localhost' } } as never, token)).toBe(token);
+    expect(nativeSessionToken({ headers: { origin: 'https://play.claycipher.com' } } as never, token)).toBeUndefined();
   });
 });

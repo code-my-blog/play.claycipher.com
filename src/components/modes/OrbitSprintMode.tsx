@@ -256,10 +256,10 @@ export function OrbitSprintMode({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <Shuffle size={16} /> Random Mix (All Subjects)
               </span>
-              <span style={{ fontSize: '0.72rem', opacity: 0.8 }}>PLAY</span>
+              <span style={{ fontSize: '12px', opacity: 0.8 }}>PLAY</span>
             </button>
 
-            <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginTop: 4 }}>
+            <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginTop: 4 }}>
               Class {grade} Orbit Stations
             </div>
 
@@ -286,16 +286,16 @@ export function OrbitSprintMode({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      fontWeight: 900,
-                      fontSize: '0.82rem',
+                      fontWeight: 800,
+                      fontSize: '13px',
                       flexShrink: 0,
                     }}
                   >
                     {isCompleted ? <CheckCircle2 size={18} /> : `0${i + 1}`}
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 800, fontSize: '0.88rem', lineHeight: 1.2 }}>{ch.title}</div>
-                    <div style={{ fontSize: '0.74rem', opacity: 0.8 }}>
+                    <div style={{ fontWeight: 800, fontSize: '15px', lineHeight: 1.2 }}>{ch.title}</div>
+                    <div style={{ fontSize: '12px', opacity: 0.8 }}>
                       {subMeta.label} • {ch.planetName}
                       {chapterScores[`chapter:${ch.id}`] ? ` • ${formatScore(chapterScores[`chapter:${ch.id}`])}` : ''}
                     </div>
@@ -317,7 +317,7 @@ export function OrbitSprintMode({
             {roundDone ? (
               <div style={{ textAlign: 'center', padding: '18px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
                 <Sparkles size={40} color="#f59e0b" />
-                <h2 style={{ margin: 0, fontSize: '1.45rem' }}>
+                <h2 style={{ margin: 0, fontSize: '23px' }}>
                   Orbit Complete!
                 </h2>
                 <div className="score-panel">
@@ -334,7 +334,7 @@ export function OrbitSprintMode({
                   </div>
                   <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
                 </div>
-                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: 440 }}>
+                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '15px', maxWidth: 440 }}>
                   This attempt adds to the stored total. A later retake uses unused questions and cannot replace the earlier score.
                 </p>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
@@ -350,10 +350,10 @@ export function OrbitSprintMode({
               <div>
                 {/* Progress & Combo Bar */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 900, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
                     {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
                   </span>
-                  <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '0.75rem' }}>
+                  <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
                     <Flame size={13} /> {roundCombo}x Combo
                   </span>
                 </div>
@@ -370,7 +370,7 @@ export function OrbitSprintMode({
                   />
                 </div>
 
-                <h2 style={{ margin: '0 0 8px', fontSize: '1.12rem', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
+                <h2 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: 1.4 }}>{currentQ.prompt}</h2>
 
                 {currentQ.formula && (
                   <div className="formula-box">
