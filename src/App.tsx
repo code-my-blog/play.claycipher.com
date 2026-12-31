@@ -1,5 +1,8 @@
 import { BookOpen, Compass, FlaskConical, GraduationCap, Palette, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { EndOfSetScreen } from './components/EndOfSetScreen';
+import { GamePanel } from './components/GamePanel';
+import { formatScore } from './engine/scoring';
 import { LandingScreen } from './components/LandingScreen';
 import { PreferenceScreen } from './components/PreferenceScreen';
 import { PrivacyScreen } from './components/PrivacyScreen';
@@ -29,7 +32,8 @@ import {
   resetProgress,
   saveProgress,
 } from './engine/storage';
-import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId, ThemeId } from './types/game';
+import { appendCompletedSet } from './engine/setHistory';
+import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId, ThemeId } from './types/game';
 
 const MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'lab', label: 'Lab Deck', icon: FlaskConical },
@@ -38,6 +42,16 @@ const MODES: { id: GameModeId; label: string; icon: typeof FlaskConical }[] = [
   { id: 'revise', label: 'Revise', icon: BookOpen },
   { id: 'exam', label: 'Exam Prep', icon: GraduationCap },
 ];
+
+function isNativeApp(): boolean {
+  const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(capacitor?.isNativePlatform?.());
+}
+
+function isCompactPlayLayout(): boolean {
+  if (typeof window === 'undefined') return false;
+  return isNativeApp() || window.matchMedia('(max-width: 980px)').matches;
+}
 
 const THEMES: { id: ThemeId; label: string }[] = [
   { id: 'cosmic', label: 'Cosmic' },
@@ -49,6 +63,9 @@ export function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [modalTab, setModalTab] = useState<'profile' | 'class' | 'stats' | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [historySetId, setHistorySetId] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [compactLayout, setCompactLayout] = useState(() => isCompactPlayLayout());
   const [cloudConfigured, setCloudConfigured] = useState(false);
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
   const syncTimer = useRef<number | null>(null);
@@ -56,6 +73,14 @@ export function App() {
   useEffect(() => {
     document.getElementById(`mode-tab-${progress.mode}`)?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }, [progress.mode]);
+
+  useEffect(() => {
+    const update = () => setCompactLayout(isCompactPlayLayout());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
 
   useEffect(() => {
     let active = true;
@@ -216,6 +241,12 @@ export function App() {
     setModalTab(null);
   }
 
+  function handleSetComplete(set: CompletedSet) {
+    setProgress((prev) => appendCompletedSet(prev, set));
+  }
+
+  const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
+
   const revisionProps = {
     grade: progress.grade,
     board: progress.board,
@@ -229,11 +260,13 @@ export function App() {
     difficulty: progress.difficulty,
     adaptiveLevels: progress.adaptiveLevels,
     negativeMarking: progress.negativeMarking,
+    timedSets: progress.timedSets,
     onDeckServed: handleDeckServed,
+    onSetComplete: handleSetComplete,
   };
 
   return (
-    <div className="app-shell" data-theme={progress.theme}>
+    <div className={`app-shell ${progress.focusMode ? 'focus-mode' : ''} ${compactLayout ? 'compact-play' : 'wide-play'}`} data-theme={progress.theme}>
       {!progress.landingSeen && (
         <LandingScreen onContinue={() => updateProgress({ landingSeen: true })} onOpenPrivacy={() => setPrivacyOpen(true)} />
       )}
@@ -243,6 +276,17 @@ export function App() {
       {privacyOpen && <PrivacyScreen onClose={() => setPrivacyOpen(false)} />}
       <TopHud progress={progress} onOpenSettings={(tab = 'class') => setModalTab(tab)} />
 
+      {!progress.focusMode && compactLayout && (
+        <button
+          type="button"
+          className="game-panel-line"
+          onClick={() => setPanelOpen(true)}
+        >
+          {formatScore(progress.overallScore)} • streak {progress.streak} • {progress.defeatedBosses.length} boss{progress.defeatedBosses.length === 1 ? '' : 'es'} beaten
+        </button>
+      )}
+
+      <div className={`play-layout ${progress.focusMode || compactLayout ? 'play-layout-single' : ''}`}>
       <main className="container">
         <section className="control-ribbon" aria-label="Choose gameplay style and visual theme">
           <div className="mode-tabs" role="tablist">
@@ -288,6 +332,8 @@ export function App() {
             labScore={progress.modeScores['mode:lab']}
             overallScore={progress.overallScore}
             onCompleteLab={handleCompleteLab}
+            onSetComplete={handleSetComplete}
+            timedSets={progress.timedSets}
           />
         )}
 
@@ -309,7 +355,9 @@ export function App() {
             difficulty={progress.difficulty}
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
+            timedSets={progress.timedSets}
             onDeckServed={handleDeckServed}
+            onSetComplete={handleSetComplete}
           />
         )}
 
@@ -330,7 +378,9 @@ export function App() {
             difficulty={progress.difficulty}
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
+            timedSets={progress.timedSets}
             onDeckServed={handleDeckServed}
+            onSetComplete={handleSetComplete}
           />
         )}
 
@@ -342,6 +392,27 @@ export function App() {
           <RevisionMode path="exam" {...revisionProps} modeScore={progress.modeScores['mode:exam']} />
         )}
       </main>
+      {!progress.focusMode && !compactLayout && (
+        <GamePanel progress={progress} onOpenSet={(setId) => setHistorySetId(setId)} />
+      )}
+      </div>
+
+      {!progress.focusMode && compactLayout && panelOpen && (
+        <div
+          className="game-panel-popup"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game panel"
+          onClick={() => setPanelOpen(false)}
+        >
+          <div className="game-panel-popup-card" onClick={(event) => event.stopPropagation()}>
+            <GamePanel progress={progress} onOpenSet={(setId) => { setPanelOpen(false); setHistorySetId(setId); }} />
+            <button type="button" className="btn btn-primary" onClick={() => setPanelOpen(false)}>
+              Continue playing
+            </button>
+          </div>
+        </div>
+      )}
 
       {modalTab && (
         <SetupModal
@@ -355,9 +426,26 @@ export function App() {
           onReset={() => setProgress(resetProgress())}
           onResetPreferences={handleResetPreferences}
           onRestoreMilestone={handleRestoreMilestone}
+          onOpenCompletedSet={(setId) => {
+            setModalTab(null);
+            setHistorySetId(setId);
+          }}
           onClose={() => setModalTab(null)}
           onOpenPrivacy={() => setPrivacyOpen(true)}
         />
+      )}
+
+      {historySet && (
+        <div className="preference-screen set-history-overlay" role="dialog" aria-modal="true" aria-label="Saved set review">
+          <div className="set-history-card">
+            <EndOfSetScreen
+              set={historySet}
+              overallScore={progress.overallScore}
+              readOnly
+              onClose={() => setHistorySetId(null)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

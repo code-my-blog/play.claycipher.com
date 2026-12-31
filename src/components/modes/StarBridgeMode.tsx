@@ -1,14 +1,18 @@
-import { Lightbulb, RotateCcw, Shield, Swords, Trophy } from 'lucide-react';
+import { Lightbulb, RotateCcw, Shield, Swords } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
 import { BOSS_ROSTER, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
-import { formatScore, type ScoreBucket } from '../../engine/scoring';
-import type { BoardTrack, DifficultyId, GameModeId, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { type ScoreBucket } from '../../engine/scoring';
+import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
+import { elapsedSince } from '../../engine/setTimer';
+import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SetTimer } from '../SetTimer';
 
 interface StarBridgeModeProps {
   grade: Grade;
@@ -32,7 +36,9 @@ interface StarBridgeModeProps {
   difficulty: DifficultyId;
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
+  timedSets: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
+  onSetComplete: (set: CompletedSet) => void;
 }
 
 export function StarBridgeMode({
@@ -44,14 +50,15 @@ export function StarBridgeMode({
   onAttemptComplete,
   scoredQuestionKeys,
   overallScore,
-  modeScore,
   seenQuestionKeys,
   lastQuestionKey,
   focusSubjects,
   difficulty,
   adaptiveLevels,
   negativeMarking,
+  timedSets,
   onDeckServed,
+  onSetComplete,
 }: StarBridgeModeProps) {
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
   const adaptiveRef = useRef(adaptiveLevels);
@@ -93,12 +100,15 @@ export function StarBridgeMode({
   );
   const [qIdx, setQIdx] = useState(0);
   const [locked, setLocked] = useState(false);
-  const [battleScore, setBattleScore] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [beamKey, setBeamKey] = useState(0);
   const [heroShake, setHeroShake] = useState(false);
   const [bossShake, setBossShake] = useState(false);
   const [battleLog, setBattleLog] = useState(BOSS_ROSTER[0].taunt);
+  const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const reviewRef = useRef<SetReviewItem[]>([]);
+  const startedAtRef = useRef(0);
+  const [timerKey, setTimerKey] = useState('bridge-start');
   const [loadedBattleKey, setLoadedBattleKey] = useState(battleKey);
 
   const activeBossIdx = loadedBattleKey !== battleKey ? 0 : bossIdx;
@@ -113,11 +123,16 @@ export function StarBridgeMode({
     setDeck(dealDeck('all'));
     setQIdx(0);
     setLocked(false);
-    setBattleScore(0);
     setShowHint(false);
     setBeamKey(0);
     setBattleLog(BOSS_ROSTER[0].taunt);
+    setFinishedSet(null);
   }
+
+  useEffect(() => {
+    reviewRef.current = [];
+    startedAtRef.current = Date.now();
+  }, [battleKey]);
 
   const availableSubjects = getSubjectsForGrade(grade);
 
@@ -131,9 +146,12 @@ export function StarBridgeMode({
     setDeck(fresh);
     setQIdx(0);
     setLocked(false);
-    setBattleScore(0);
     setShowHint(false);
     setBattleLog(b.taunt);
+    reviewRef.current = [];
+    setFinishedSet(null);
+    startedAtRef.current = Date.now();
+    setTimerKey(`bridge-${Date.now()}`);
   }
 
   const currentQ = deck[qIdx] ?? deck[0];
@@ -189,6 +207,7 @@ export function StarBridgeMode({
     const key = questionKey(currentQ);
     const alreadyScored = scoredQuestionKeys.includes(key);
     setLocked(true);
+    reviewRef.current = [...reviewRef.current, reviewFromQuestion(currentQ, optIdx, alreadyScored)];
     onDeckServed(
       seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key],
       key
@@ -207,7 +226,6 @@ export function StarBridgeMode({
       const dmg = 30;
       const nextBossHp = Math.max(0, bossHp - dmg);
       setBossHp(nextBossHp);
-      setBattleScore((score) => score + 1);
       setBeamKey((k) => k + 1);
       setBossShake(true);
       setTimeout(() => setBossShake(false), 380);
@@ -217,6 +235,15 @@ export function StarBridgeMode({
         onAnswer(currentQ.subject, true, 50, currentQ, key);
         onBossDefeated(boss.id);
         onAttemptComplete({ subject: currentQ.subject, chapterId: currentQ.chapterId, mode: 'bridge' });
+        const set = buildCompletedSet({
+          mode: 'bridge',
+          title: `Star Bridge • ${boss.name}`,
+          items: reviewRef.current,
+          negativeMarking,
+          elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+        });
+        setFinishedSet(set);
+        onSetComplete(set);
         setBattleLog(boss.victoryLine);
       } else {
         onAnswer(currentQ.subject, true, 0, currentQ, key);
@@ -225,7 +252,6 @@ export function StarBridgeMode({
       }
     } else {
       onAnswer(currentQ.subject, false, 0, currentQ, key);
-      if (negativeMarking) setBattleScore((score) => score - 1);
       // Never lock out the player — hero shield always holds at 15 HP minimum so kids can recover!
       setHeroHp((hp) => Math.max(15, hp - 15));
       setHeroShake(true);
@@ -309,6 +335,29 @@ export function StarBridgeMode({
 
       {/* Battle Command Deck */}
       <div className="game-card-body">
+        <section className="boss-intro" aria-label="What a boss fight is">
+          <p className="preference-kicker">Star Bridge challenge</p>
+          <h2>Boss fights are harder question challenges</h2>
+          <p>
+            A boss is not a locked level. {BOSS_ROSTER.map((item) => item.name).join(' and ')} stay open, with no paywall. Answer questions to beat the boss in front of you. Each correct answer hits the shield. A miss keeps the fight open so you can try again.
+          </p>
+          <div className="boss-shelf" aria-label="Bosses already beaten">
+            {BOSS_ROSTER.map((item) => {
+              const beaten = defeatedBosses.includes(item.id);
+              return (
+                <article key={item.id} className={`boss-shelf-card ${beaten ? 'beaten' : ''}`}>
+                  <img src={item.sprite} alt="" />
+                  <div>
+                    <strong>{item.name}</strong>
+                    <span>{item.sector}</span>
+                    <span>{beaten ? 'Beaten. You can challenge again anytime.' : 'Open now. Beat this boss by answering questions.'}</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Open Boss & Subject Selectors */}
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -347,28 +396,33 @@ export function StarBridgeMode({
         </div>
 
         {/* Battle Log */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <SetTimer timed={timedSets} active={!isVictory} resetKey={timerKey} />
+        </div>
         <div className={`feedback-banner ${isVictory ? 'success' : ''}`} style={{ marginTop: 0, marginBottom: 16 }}>
           <strong>{isVictory ? 'VICTORY: ' : 'Bridge Log: '}</strong>
           {battleLog}
         </div>
 
-        {isVictory ? (
-          <div style={{ textAlign: 'center', padding: '12px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            <Trophy size={42} color="#f59e0b" />
-            <h2 style={{ margin: 0, fontSize: '22px' }}>{boss.name} Cleared! (+50 Bonus XP)</h2>
-            <div className="score-panel">
-              <div><strong>{battleScore}</strong><span>This battle</span></div>
-              <div><strong>{formatScore(modeScore)}</strong><span>Bridge total</span></div>
-              <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
-            </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
-                Challenge Next Guardian
-              </button>
-              <button type="button" className="btn btn-accent" onClick={() => initBattle(bossIdx, subjectFilter)}>
-                <RotateCcw size={15} /> Rematch
-              </button>
-            </div>
+        {isVictory && finishedSet ? (
+          <div className="boss-victory">
+            <p className="preference-kicker">Victory</p>
+            <h2>{boss.name} is beaten</h2>
+            <p>{boss.victoryLine} You did it by answering questions. This boss stays open if you want a rematch.</p>
+          <EndOfSetScreen
+            set={finishedSet}
+            overallScore={overallScore}
+            actions={
+              <>
+                <button type="button" className="btn btn-primary" onClick={() => initBattle((bossIdx + 1) % BOSS_ROSTER.length, subjectFilter)}>
+                  Challenge Next Guardian
+                </button>
+                <button type="button" className="btn btn-accent" onClick={() => initBattle(bossIdx, subjectFilter)}>
+                  <RotateCcw size={15} /> Rematch
+                </button>
+              </>
+            }
+          />
           </div>
         ) : currentQ ? (
           <div>

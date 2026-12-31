@@ -10,6 +10,7 @@ import {
 import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
 import { formatScore } from '../engine/scoring';
+import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
 import { getSubjectsForGrade } from '../engine/curriculum';
 import type { BoardTrack, DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
@@ -25,6 +26,7 @@ interface SetupModalProps {
   onReset: () => void;
   onResetPreferences: () => void;
   onRestoreMilestone: (milestoneId: string) => void;
+  onOpenCompletedSet: (setId: string) => void;
   onClose: () => void;
   onOpenPrivacy: () => void;
 }
@@ -48,6 +50,7 @@ export function SetupModal({
   onReset,
   onResetPreferences,
   onRestoreMilestone,
+  onOpenCompletedSet,
   onClose,
   onOpenPrivacy,
 }: SetupModalProps) {
@@ -281,6 +284,52 @@ export function SetupModal({
             </div>
 
             <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Focus mode</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Hide the game panel so the quiz has the whole screen. Turn it off here to see score, bosses, and the last finished set again.
+              </div>
+              <div className="preference-chip-row">
+                <button
+                  type="button"
+                  className={`subject-chip ${!progress.focusMode ? 'active' : ''}`}
+                  onClick={() => onUpdate({ focusMode: false })}
+                >
+                  Show game panel
+                </button>
+                <button
+                  type="button"
+                  className={`subject-chip ${progress.focusMode ? 'active' : ''}`}
+                  onClick={() => onUpdate({ focusMode: true })}
+                >
+                  Focus mode
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Timed or untimed sets</div>
+              <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Timed sets show a timer. Untimed sets have no timer and no time penalty.
+              </div>
+              <div className="preference-chip-row">
+                <button
+                  type="button"
+                  className={`subject-chip ${!progress.timedSets ? 'active' : ''}`}
+                  onClick={() => onUpdate({ timedSets: false, preferencesSet: true, preferencesCleared: false })}
+                >
+                  Untimed sets
+                </button>
+                <button
+                  type="button"
+                  className={`subject-chip ${progress.timedSets ? 'active' : ''}`}
+                  onClick={() => onUpdate({ timedSets: true, preferencesSet: true, preferencesCleared: false })}
+                >
+                  Timed sets
+                </button>
+              </div>
+            </div>
+
+            <div>
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Negative marking</div>
               <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: 8 }}>
                 Off by default. When on, a wrong scored answer subtracts 1 point. Content stays open either way.
@@ -325,7 +374,7 @@ export function SetupModal({
             <div className="settings-confirm-card">
               <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 6 }}>Reset preferences</div>
               <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
-                Start the first-visit questions again. This clears saved subject, class, difficulty, and negative marking. Scores, mastery, and local guest progress stay as they are.
+                Start the first-visit questions again. This clears saved subject, class, difficulty, timed or untimed sets, and negative marking. Scores, mastery, and local guest progress stay as they are.
               </p>
               {!confirmPreferenceReset ? (
                 <button type="button" className="btn btn-sm" onClick={() => setConfirmPreferenceReset(true)}>
@@ -622,6 +671,32 @@ export function SetupModal({
                   );
                 })}
               </div>
+            </div>
+
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '15px', marginBottom: 8 }}>Finished sets</div>
+              <p style={{ margin: '0 0 10px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                Each finished lab, orbit, boss fight, revision, or exam set is saved with its date, score, and every answer. Opening a saved set is a review only and does not change the cumulative score.
+              </p>
+              {(progress.completedSets ?? []).length === 0 ? (
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>No finished sets yet. Complete a lab or question set to save the first one.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+                  {(progress.completedSets ?? []).map((set) => (
+                    <div key={set.id} className="milestone-card">
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '14px' }}>{set.title}</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                          {MODE_LABELS[set.mode]} • {formatSetDate(set.finishedAt)} • {formatSetScore(set.score)}
+                        </div>
+                      </div>
+                      <button type="button" className="btn btn-sm" onClick={() => onOpenCompletedSet(set.id)}>
+                        Open set
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>

@@ -1,0 +1,207 @@
+import type {
+  ChemLabPuzzle,
+  CompletedSet,
+  ForceLabPuzzle,
+  GameModeId,
+  LabPuzzle,
+  QuizQuestion,
+  RupeeLabPuzzle,
+  SentenceLabPuzzle,
+  SetReviewItem,
+} from '../types/game';
+import { questionKey } from './questionPicker';
+
+export const MAX_COMPLETED_SETS = 40;
+export const MAX_SET_ITEMS = 40;
+
+export const MODE_LABELS: Record<GameModeId, string> = {
+  lab: 'Lab Deck',
+  sprint: 'Orbit Sprint',
+  bridge: 'Star Bridge',
+  revise: 'Revise',
+  exam: 'Exam Prep',
+};
+
+export function newSetId(mode: GameModeId, finishedAt = Date.now()): string {
+  return `${finishedAt}-${mode}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function reviewFromQuestion(
+  question: QuizQuestion,
+  selectedIndex: number,
+  practiceOnly = false
+): SetReviewItem {
+  return {
+    id: `${questionKey(question)}-${selectedIndex}`,
+    prompt: question.prompt,
+    kidAnswer: question.options[selectedIndex] ?? 'No answer',
+    correctAnswer: question.options[question.correctIndex] ?? '',
+    isCorrect: selectedIndex === question.correctIndex,
+    practiceOnly,
+  };
+}
+
+export function formatChemEquation(puzzle: ChemLabPuzzle, coeffs: number[]): string {
+  const left = puzzle.terms
+    .map((term, idx) => ({ term, coeff: coeffs[idx] ?? 1 }))
+    .filter((item) => item.term.side === 'L')
+    .map((item) => `${item.coeff} ${item.term.formula}`)
+    .join(' + ');
+  const right = puzzle.terms
+    .map((term, idx) => ({ term, coeff: coeffs[idx] ?? 1 }))
+    .filter((item) => item.term.side === 'R')
+    .map((item) => `${item.coeff} ${item.term.formula}`)
+    .join(' + ');
+  return `${left} → ${right}`;
+}
+
+export function formatForceAnswer(leftForce: number, rightForce: number): string {
+  const net = rightForce - leftForce;
+  const netLabel = net === 0 ? '0 N' : `${Math.abs(net)} N ${net > 0 ? 'right' : 'left'}`;
+  return `Left ${leftForce} N, right ${rightForce} N, net ${netLabel}`;
+}
+
+export function correctForceAnswer(puzzle: ForceLabPuzzle): string {
+  if (puzzle.adjustableSide === 'right') {
+    return formatForceAnswer(puzzle.leftForce, puzzle.leftForce + puzzle.targetNet);
+  }
+  return formatForceAnswer(puzzle.rightForce - puzzle.targetNet, puzzle.rightForce);
+}
+
+export function formatRupeeAnswer(tray: number[]): string {
+  const total = tray.reduce((sum, coin) => sum + coin, 0);
+  if (tray.length === 0) return 'No coins, ₹0';
+  return `${tray.map((coin) => `₹${coin}`).join(' + ')} = ₹${total}`;
+}
+
+export function formatSentenceAnswer(tokens: string[]): string {
+  return tokens.length > 0 ? tokens.join(' ') : 'No words placed';
+}
+
+export function reviewFromLabCheck(
+  puzzle: LabPuzzle,
+  kidAnswer: string,
+  correctAnswer: string,
+  isCorrect: boolean,
+  practiceOnly = false
+): SetReviewItem {
+  return {
+    id: `${puzzle.id}-${kidAnswer}-${isCorrect ? 'ok' : 'miss'}`,
+    prompt: puzzle.title,
+    kidAnswer,
+    correctAnswer,
+    isCorrect,
+    practiceOnly,
+  };
+}
+
+export function labCorrectAnswer(puzzle: LabPuzzle): string {
+  if (puzzle.kind === 'chem-balance') return formatChemEquation(puzzle, puzzle.solution);
+  if (puzzle.kind === 'physics-force') return correctForceAnswer(puzzle);
+  if (puzzle.kind === 'rupee-shop') return `Exactly ₹${(puzzle as RupeeLabPuzzle).targetRupees}`;
+  return formatSentenceAnswer((puzzle as SentenceLabPuzzle).expectedTokens);
+}
+
+export function summarizeSet(
+  items: SetReviewItem[],
+  negativeMarking = false
+): CompletedSet['score'] {
+  const scored = items.filter((item) => !item.practiceOnly);
+  const correct = scored.filter((item) => item.isCorrect).length;
+  const attempted = scored.length;
+  const points = negativeMarking ? correct - (attempted - correct) : correct;
+  return { correct, attempted, points };
+}
+
+export function buildCompletedSet(options: {
+  mode: GameModeId;
+  title: string;
+  items: SetReviewItem[];
+  negativeMarking?: boolean;
+  finishedAt?: number;
+  id?: string;
+  elapsedSeconds?: number;
+}): CompletedSet {
+  const finishedAt = options.finishedAt ?? Date.now();
+  const items = options.items.slice(0, MAX_SET_ITEMS);
+  return {
+    id: options.id ?? newSetId(options.mode, finishedAt),
+    finishedAt,
+    mode: options.mode,
+    title: options.title,
+    score: summarizeSet(items, Boolean(options.negativeMarking)),
+    items,
+    ...(typeof options.elapsedSeconds === 'number' ? { elapsedSeconds: Math.max(0, Math.floor(options.elapsedSeconds)) } : {}),
+  };
+}
+
+function isReviewItem(value: unknown): value is SetReviewItem {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Partial<SetReviewItem>;
+  return (
+    typeof item.id === 'string' &&
+    typeof item.prompt === 'string' &&
+    typeof item.kidAnswer === 'string' &&
+    typeof item.correctAnswer === 'string' &&
+    typeof item.isCorrect === 'boolean'
+  );
+}
+
+function isGameMode(value: unknown): value is GameModeId {
+  return value === 'lab' || value === 'sprint' || value === 'bridge' || value === 'revise' || value === 'exam';
+}
+
+export function normalizeCompletedSets(value: unknown): CompletedSet[] {
+  if (!Array.isArray(value)) return [];
+  const next: CompletedSet[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const set = raw as Partial<CompletedSet>;
+    if (!set.id || typeof set.finishedAt !== 'number' || !isGameMode(set.mode) || !set.title) continue;
+    const items = Array.isArray(set.items) ? set.items.filter(isReviewItem).slice(0, MAX_SET_ITEMS) : [];
+    const score = set.score && typeof set.score === 'object' ? set.score : summarizeSet(items);
+    next.push({
+      id: String(set.id),
+      finishedAt: set.finishedAt,
+      mode: set.mode,
+      title: String(set.title),
+      score: {
+        correct: Number(score.correct) || 0,
+        attempted: Number(score.attempted) || 0,
+        points: Number(score.points) || 0,
+      },
+      items,
+      ...(typeof set.elapsedSeconds === 'number' ? { elapsedSeconds: Math.max(0, Math.floor(set.elapsedSeconds)) } : {}),
+    });
+  }
+  return next.sort((a, b) => b.finishedAt - a.finishedAt).slice(0, MAX_COMPLETED_SETS);
+}
+
+export function mergeCompletedSets(local: unknown, remote: unknown): CompletedSet[] {
+  const byId = new Map<string, CompletedSet>();
+  for (const set of [...normalizeCompletedSets(local), ...normalizeCompletedSets(remote)]) {
+    const current = byId.get(set.id);
+    if (!current || set.finishedAt > current.finishedAt) byId.set(set.id, set);
+  }
+  return [...byId.values()].sort((a, b) => b.finishedAt - a.finishedAt).slice(0, MAX_COMPLETED_SETS);
+}
+
+export function appendCompletedSet<T extends { completedSets?: CompletedSet[] }>(
+  progress: T,
+  set: CompletedSet
+): T {
+  const current = normalizeCompletedSets(progress.completedSets);
+  if (current.some((item) => item.id === set.id)) return progress;
+  return {
+    ...progress,
+    completedSets: [set, ...current].slice(0, MAX_COMPLETED_SETS),
+  };
+}
+
+export function formatSetScore(score: CompletedSet['score']): string {
+  return `${score.correct} of ${score.attempted} correct • ${score.points} pts`;
+}
+
+export function formatSetDate(finishedAt: number): string {
+  return `${new Date(finishedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`;
+}

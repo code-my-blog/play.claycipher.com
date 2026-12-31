@@ -1,6 +1,7 @@
-import { Download, ShieldCheck, Smartphone, Sparkles, Tablet } from 'lucide-react';
+import { Download, ShieldCheck, Smartphone, Sparkles, Swords, Tablet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ART } from '../assets/art';
+import { BOSS_ROSTER } from '../engine/curriculum';
 
 interface LandingScreenProps {
   onContinue: () => void;
@@ -64,6 +65,22 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             Privacy &amp; kid safety
           </button>
         </div>
+
+        <section className="landing-section">
+          <h2>
+            <Swords size={18} /> What is a boss fight?
+          </h2>
+          <p>
+            In Star Bridge, a boss is a harder question challenge. It is not a locked level. {BOSS_ROSTER.map((boss) => boss.name).join(' and ')} are both open from the start. You beat a boss by answering questions. A correct answer lowers the boss shield. A miss does not lock the fight or hide any subject.
+          </p>
+          <ul className="landing-list">
+            {BOSS_ROSTER.map((boss) => (
+              <li key={boss.id}>
+                <strong>{boss.name}</strong> waits on {boss.sector}. {boss.taunt}
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="landing-section">
           <h2>

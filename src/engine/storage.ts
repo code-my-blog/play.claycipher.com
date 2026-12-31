@@ -2,6 +2,7 @@ import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../typ
 import { applyAdaptiveResult } from './adaptive';
 import { applyMastery, conceptsForQuestion } from './mastery';
 import { mergeMilestones, normalizeMilestones } from './milestones';
+import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
 import {
   addAttemptCount,
   addAttemptResult,
@@ -48,6 +49,8 @@ export function createDefaultProgress(): PlayerProgress {
     focusSubjects: ['math', 'science', 'english'],
     difficulty: 1,
     negativeMarking: false,
+    focusMode: false,
+    timedSets: false,
     adaptiveLevels: {},
     seenQuestionKeys: [],
     lastQuestionKey: null,
@@ -59,6 +62,7 @@ export function createDefaultProgress(): PlayerProgress {
     chapterScores: {},
     modeScores: {},
     milestones: [],
+    completedSets: [],
   };
 }
 
@@ -79,6 +83,8 @@ export function loadProgress(): PlayerProgress {
       focusSubjects: parsed.focusSubjects?.length ? parsed.focusSubjects : defaults.focusSubjects,
       difficulty: parsed.difficulty ?? defaults.difficulty,
       negativeMarking: Boolean(parsed.negativeMarking),
+      focusMode: Boolean(parsed.focusMode),
+      timedSets: Boolean(parsed.timedSets),
       adaptiveLevels: parsed.adaptiveLevels ?? {},
       seenQuestionKeys: Array.isArray(parsed.seenQuestionKeys) ? parsed.seenQuestionKeys.slice(-2000) : [],
       lastQuestionKey: parsed.lastQuestionKey ?? null,
@@ -100,6 +106,7 @@ export function loadProgress(): PlayerProgress {
         ...(parsed.subjectStats ?? {}),
       },
       milestones: normalizeMilestones(parsed.milestones),
+      completedSets: normalizeCompletedSets(parsed.completedSets),
     };
   } catch {
     return createDefaultProgress();
@@ -128,6 +135,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     focusSubjects: [...defaults.focusSubjects],
     difficulty: defaults.difficulty,
     negativeMarking: defaults.negativeMarking,
+    timedSets: defaults.timedSets,
     adaptiveLevels: {},
     preferencesSet: false,
     preferencesCleared: true,
@@ -289,6 +297,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
     defeatedBosses: unionKeys(local.defeatedBosses, remote.defeatedBosses, 50),
     landingSeen: Boolean(local.landingSeen || remote.landingSeen || local.preferencesSet || remote.preferencesSet),
     milestones: mergeMilestones(local.milestones, remote.milestones),
+    completedSets: mergeCompletedSets(local.completedSets, remote.completedSets),
     ...mergedPreferences(local, remote),
   };
 }
@@ -296,7 +305,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
 function mergedPreferences(
   local: PlayerProgress,
   remote: Partial<PlayerProgress>
-): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'adaptiveLevels'> {
+): Pick<PlayerProgress, 'preferencesSet' | 'preferencesCleared' | 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets' | 'adaptiveLevels'> {
   const localCleared = Boolean(local.preferencesCleared) && !local.preferencesSet;
   const remoteCleared = Boolean(remote.preferencesCleared) && !remote.preferencesSet;
   if (localCleared) {
@@ -307,6 +316,7 @@ function mergedPreferences(
       focusSubjects: local.focusSubjects,
       difficulty: local.difficulty,
       negativeMarking: local.negativeMarking,
+      timedSets: Boolean(local.timedSets),
       adaptiveLevels: local.adaptiveLevels ?? {},
     };
   }
@@ -318,6 +328,7 @@ function mergedPreferences(
       focusSubjects: remote.focusSubjects?.length ? remote.focusSubjects : local.focusSubjects,
       difficulty: remote.difficulty ?? local.difficulty,
       negativeMarking: Boolean(remote.negativeMarking),
+      timedSets: Boolean(remote.timedSets),
       adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
     };
   }
@@ -328,6 +339,7 @@ function mergedPreferences(
     focusSubjects: local.preferencesSet ? local.focusSubjects : (remote.focusSubjects ?? local.focusSubjects),
     difficulty: local.preferencesSet ? local.difficulty : (remote.difficulty ?? local.difficulty),
     negativeMarking: local.preferencesSet ? local.negativeMarking : Boolean(remote.negativeMarking),
+    timedSets: local.preferencesSet ? Boolean(local.timedSets) : Boolean(remote.timedSets),
     adaptiveLevels: { ...(remote.adaptiveLevels ?? {}), ...(local.adaptiveLevels ?? {}) },
   };
 }

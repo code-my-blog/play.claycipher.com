@@ -1,14 +1,18 @@
-import { BookOpen, GraduationCap, Sparkles } from 'lucide-react';
+import { BookOpen, GraduationCap } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
 import { CHAPTER_MAP, getChaptersFor, getSubjectsForGrade, SUBJECT_META } from '../../engine/curriculum';
 import { CONCEPTS } from '../../engine/mastery';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
-import { formatScore, type ScoreBucket } from '../../engine/scoring';
-import type { BoardTrack, DifficultyId, GameModeId, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { type ScoreBucket } from '../../engine/scoring';
+import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
+import { elapsedSince } from '../../engine/setTimer';
+import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SetTimer } from '../SetTimer';
 
 type RevisionPath = 'topic' | 'exam';
 type TopicKind = 'subject' | 'chapter' | 'concept';
@@ -34,7 +38,9 @@ interface RevisionModeProps {
   difficulty: DifficultyId;
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
+  timedSets: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
+  onSetComplete: (set: CompletedSet) => void;
 }
 
 const GRADES: Grade[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -47,14 +53,15 @@ export function RevisionMode({
   onAttemptComplete,
   scoredQuestionKeys,
   overallScore,
-  modeScore,
   seenQuestionKeys,
   lastQuestionKey,
   focusSubjects,
   difficulty,
   adaptiveLevels,
   negativeMarking,
+  timedSets,
   onDeckServed,
+  onSetComplete,
 }: RevisionModeProps) {
   const [sessionGrade, setSessionGrade] = useState<Grade>(grade);
   const [topicKind, setTopicKind] = useState<TopicKind>('concept');
@@ -69,9 +76,12 @@ export function RevisionMode({
   const [idx, setIdx] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [roundScore, setRoundScore] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
   const [practiceOnly, setPracticeOnly] = useState(false);
+  const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const reviewRef = useRef<SetReviewItem[]>([]);
+  const startedAtRef = useRef(0);
+  const [timerKey, setTimerKey] = useState('revise-start');
 
   const subjectsForGrade = useMemo(() => getSubjectsForGrade(sessionGrade), [sessionGrade]);
   const chapters = useMemo(() => getChaptersFor(sessionGrade, board), [sessionGrade, board]);
@@ -89,7 +99,7 @@ export function RevisionMode({
 
   const currentQ = deck[idx];
   const modeId: GameModeId = path === 'exam' ? 'exam' : 'revise';
-  const roundCount = path === 'exam' ? 8 : 5;
+  const roundCount = 8;
 
   function sessionOptions(extraSeen: string[] = []) {
     const seenKeys = Array.from(new Set([...blockedRef.current, ...extraSeen]));
@@ -147,9 +157,12 @@ export function RevisionMode({
     setIdx(0);
     setSelectedOpt(null);
     setShowHint(false);
-    setRoundScore(0);
     setRoundDone(false);
     setPracticeOnly(false);
+    reviewRef.current = [];
+    setFinishedSet(null);
+    startedAtRef.current = Date.now();
+    setTimerKey(`revise-${Date.now()}`);
     setStarted(true);
   }
 
@@ -169,12 +182,8 @@ export function RevisionMode({
     const alreadyScored = scoredQuestionKeys.includes(key);
     setPracticeOnly(alreadyScored);
     if (!alreadyScored) onAnswer(currentQ.subject, correct, 0, currentQ, key);
+    reviewRef.current = [...reviewRef.current, reviewFromQuestion(currentQ, optIdx, alreadyScored)];
     onDeckServed(seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key], key);
-    if (correct) {
-      if (!alreadyScored) setRoundScore((score) => score + 1);
-    } else if (!alreadyScored && negativeMarking) {
-      setRoundScore((score) => score - 1);
-    }
     if (correct) {
       window.setTimeout(() => goNext(true), 1100);
     }
@@ -183,7 +192,16 @@ export function RevisionMode({
   function goNext(fromAuto = false) {
     if (!fromAuto && selectedOpt === null) return;
     if (idx + 1 >= deck.length) {
+      const set = buildCompletedSet({
+        mode: modeId,
+        title: path === 'exam' ? 'Exam Prep set' : `Revise • ${heading}`,
+        items: reviewRef.current,
+        negativeMarking,
+        elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+      });
+      setFinishedSet(set);
       setRoundDone(true);
+      onSetComplete(set);
       onAttemptComplete({
         subject: path === 'topic' && topicKind === 'subject' ? subject : currentQ?.subject,
         chapterId: path === 'topic' && topicKind === 'chapter' ? chapterId : currentQ?.chapterId,
@@ -233,7 +251,25 @@ export function RevisionMode({
           ? CHAPTER_MAP.find((item) => item.id === chapterId)?.title ?? 'Chapter revision'
           : SUBJECT_META[subject].label;
 
-  if (!started || roundDone) {
+  if (roundDone && finishedSet) {
+    return (
+      <section className="game-card" aria-label={path === 'exam' ? 'Exam set review' : 'Revision set review'}>
+        <div className="game-card-body">
+          <EndOfSetScreen
+            set={finishedSet}
+            overallScore={overallScore}
+            actions={
+              <button type="button" className="btn btn-primary" onClick={() => { setRoundDone(false); setStarted(false); setFinishedSet(null); }}>
+                Choose another set
+              </button>
+            }
+          />
+        </div>
+      </section>
+    );
+  }
+
+  if (!started) {
     return (
       <section className="game-card" aria-label={path === 'exam' ? 'Exam revision' : 'Topic revision'}>
         <div className="game-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -244,18 +280,6 @@ export function RevisionMode({
               Every subject, chapter, and concept stays open. Revision prefers questions you have not seen yet. Scores still add up.
             </p>
           </div>
-
-          {roundDone && (
-            <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-              <Sparkles size={36} color="#f59e0b" />
-              <h3 style={{ margin: 0 }}>{path === 'exam' ? 'Exam set complete' : 'Revision round complete'}</h3>
-              <div className="score-panel">
-                <div><strong>{roundScore}</strong><span>This attempt</span></div>
-                <div><strong>{formatScore(modeScore)}</strong><span>{path === 'exam' ? 'Exam total' : 'Revision total'}</span></div>
-                <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
-              </div>
-            </div>
-          )}
 
           <section className="preference-block">
             <h3>Class</h3>
@@ -380,7 +404,7 @@ export function RevisionMode({
             disabled={path === 'topic' && topicKind === 'chapter' && !chapterId}
           >
             {path === 'exam' ? <GraduationCap size={16} /> : <BookOpen size={16} />}
-            {roundDone ? 'Practice another set' : path === 'exam' ? 'Start exam revision' : 'Start revision'}
+            {path === 'exam' ? 'Start exam revision' : 'Start revision'}
           </button>
         </div>
       </section>
@@ -396,8 +420,11 @@ export function RevisionMode({
           <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
             {heading} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
           </span>
-          <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
-            Class {sessionGrade}
+          <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+            <SetTimer timed={timedSets} active={started && !roundDone} resetKey={timerKey} />
+            <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
+              Class {sessionGrade}
+            </span>
           </span>
         </div>
         <h2 style={{ margin: '0 0 8px', fontSize: '18px', lineHeight: 1.4 }}>{currentQ.prompt}</h2>

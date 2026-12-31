@@ -113,6 +113,25 @@ export interface BossProfile {
   subjects: SubjectId[];
 }
 
+export interface SetReviewItem {
+  id: string;
+  prompt: string;
+  kidAnswer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+  practiceOnly?: boolean;
+}
+
+export interface CompletedSet {
+  id: string;
+  finishedAt: number;
+  mode: GameModeId;
+  title: string;
+  score: { correct: number; attempted: number; points: number };
+  items: SetReviewItem[];
+  elapsedSeconds?: number;
+}
+
 export type MilestoneReason = 'preferences' | 'game' | 'mastery' | 'reset';
 
 export interface PlayMilestone {
@@ -147,6 +166,8 @@ export interface PlayerProgress {
   focusSubjects: SubjectId[];
   difficulty: DifficultyId;
   negativeMarking: boolean;
+  focusMode: boolean;
+  timedSets: boolean;
   adaptiveLevels: Record<string, DifficultyId>;
   seenQuestionKeys: string[];
   lastQuestionKey: string | null;
@@ -158,4 +179,5 @@ export interface PlayerProgress {
   chapterScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
   modeScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
   milestones: PlayMilestone[];
+  completedSets: CompletedSet[];
 }

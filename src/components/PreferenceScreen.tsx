@@ -20,6 +20,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
   const [grade, setGrade] = useState<Grade>(progress.grade);
   const [difficulty, setDifficulty] = useState<DifficultyId>(progress.difficulty);
   const [negativeMarking, setNegativeMarking] = useState(Boolean(progress.negativeMarking));
+  const [timedSets, setTimedSets] = useState(Boolean(progress.timedSets));
   const [focusSubjects, setFocusSubjects] = useState<SubjectId[]>(
     progress.focusSubjects.length > 0 ? progress.focusSubjects : getSubjectsForGrade(progress.grade)
   );
@@ -51,6 +52,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
       difficulty,
       focusSubjects,
       negativeMarking,
+      timedSets,
       adaptiveLevels: {},
       preferencesSet: true,
       preferencesCleared: false,
@@ -143,6 +145,29 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
               onClick={() => setNegativeMarking(true)}
             >
               On, minus 1
+            </button>
+          </div>
+        </section>
+
+        <section className="preference-block">
+          <h2>Timed or untimed sets</h2>
+          <p className="preference-lead" style={{ marginTop: 0, marginBottom: 8 }}>
+            Timed sets show a timer while you play. Untimed sets have no timer and no time penalty. You can change this later in settings.
+          </p>
+          <div className="preference-chip-row">
+            <button
+              type="button"
+              className={`subject-chip ${!timedSets ? 'active' : ''}`}
+              onClick={() => setTimedSets(false)}
+            >
+              Untimed sets
+            </button>
+            <button
+              type="button"
+              className={`subject-chip ${timedSets ? 'active' : ''}`}
+              onClick={() => setTimedSets(true)}
+            >
+              Timed sets
             </button>
           </div>
         </section>

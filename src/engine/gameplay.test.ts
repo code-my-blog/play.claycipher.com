@@ -132,6 +132,7 @@ describe('AstroBubby hard scoring and retakes', () => {
       focusSubjects: ['math'],
       difficulty: 3,
       negativeMarking: true,
+      timedSets: true,
       preferencesSet: true,
     };
     const reset = resetPreferences(state);
@@ -139,6 +140,7 @@ describe('AstroBubby hard scoring and retakes', () => {
     expect(reset.grade).toBe(8);
     expect(reset.difficulty).toBe(1);
     expect(reset.negativeMarking).toBe(false);
+    expect(reset.timedSets).toBe(false);
     expect(reset.focusSubjects).toEqual(['math', 'science', 'english']);
     expect(reset.overallScore.correct).toBe(1);
     expect(reset.mastery['kinetic-energy']?.correct).toBeGreaterThan(0);

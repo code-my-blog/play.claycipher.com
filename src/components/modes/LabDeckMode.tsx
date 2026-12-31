@@ -1,18 +1,32 @@
 import { CheckCircle2, Lightbulb, RotateCcw, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { LAB_PUZZLES } from '../../engine/questionBank';
 import { formatScore, type ScoreBucket } from '../../engine/scoring';
+import {
+  buildCompletedSet,
+  formatChemEquation,
+  formatForceAnswer,
+  formatRupeeAnswer,
+  formatSentenceAnswer,
+  labCorrectAnswer,
+  reviewFromLabCheck,
+} from '../../engine/setHistory';
+import { elapsedSince } from '../../engine/setTimer';
 import type {
   ChemLabPuzzle,
+  CompletedSet,
   ForceLabPuzzle,
   Grade,
   LabPuzzle,
   RupeeLabPuzzle,
   SentenceLabPuzzle,
+  SetReviewItem,
   SubjectId,
 } from '../../types/game';
+import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
+import { SetTimer } from '../SetTimer';
 
 interface LabDeckModeProps {
   grade: Grade;
@@ -21,6 +35,8 @@ interface LabDeckModeProps {
   labScore?: ScoreBucket;
   overallScore?: ScoreBucket;
   onCompleteLab: (labId: string, subject: SubjectId, labTitle: string) => void;
+  onSetComplete: (set: CompletedSet) => void;
+  timedSets: boolean;
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -37,6 +53,8 @@ export function LabDeckMode({
   labScore,
   overallScore,
   onCompleteLab,
+  onSetComplete,
+  timedSets,
 }: LabDeckModeProps) {
   // Show every lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
@@ -51,7 +69,42 @@ export function LabDeckMode({
   }, [grade, focusSubjects]);
 
   const [selectedId, setSelectedId] = useState<string>(orderedLabs[0].id);
+  const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const reviewRef = useRef<SetReviewItem[]>([]);
+  const startedAtRef = useRef(0);
+  const [timerKey, setTimerKey] = useState('lab-start');
   const activeLab = orderedLabs.find((l) => l.id === selectedId) ?? orderedLabs[0];
+
+  useEffect(() => {
+    startedAtRef.current = Date.now();
+  }, []);
+
+  function chooseLab(labId: string) {
+    setSelectedId(labId);
+    reviewRef.current = [];
+    setFinishedSet(null);
+    startedAtRef.current = Date.now();
+    setTimerKey(`lab-${labId}-${Date.now()}`);
+  }
+
+  function recordLabCheck(puzzle: LabPuzzle, kidAnswer: string, isCorrect: boolean) {
+    reviewRef.current = [
+      ...reviewRef.current,
+      reviewFromLabCheck(puzzle, kidAnswer, labCorrectAnswer(puzzle), isCorrect, completedLabs.includes(puzzle.id)),
+    ];
+  }
+
+  function finishLab(lab: LabPuzzle, subject: SubjectId) {
+    onCompleteLab(lab.id, subject, lab.title);
+    const set = buildCompletedSet({
+      mode: 'lab',
+      title: `Lab Deck • ${lab.title}`,
+      items: reviewRef.current,
+      elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+    });
+    setFinishedSet(set);
+    onSetComplete(set);
+  }
 
   return (
     <div className="game-card">
@@ -75,7 +128,7 @@ export function LabDeckMode({
                 key={lab.id}
                 type="button"
                 className={`lab-pick-card ${lab.id === activeLab.id ? 'active' : ''}`}
-                onClick={() => setSelectedId(lab.id)}
+                onClick={() => chooseLab(lab.id)}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', fontWeight: 800, opacity: 0.85 }}>
                   <span>{meta.tag}</span>
@@ -87,12 +140,30 @@ export function LabDeckMode({
           })}
         </div>
 
-        {/* Active Interactive Lab Workbench */}
+        {!finishedSet && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <SetTimer timed={timedSets} active={!finishedSet} resetKey={timerKey} />
+          </div>
+        )}
+
+        {finishedSet ? (
+          <EndOfSetScreen
+            set={finishedSet}
+            overallScore={overallScore}
+            actions={
+              <button type="button" className="btn btn-primary" onClick={() => chooseLab(activeLab.id)}>
+                Try this lab again
+              </button>
+            }
+          />
+        ) : (
+          <>
         {activeLab.kind === 'chem-balance' && (
           <ChemBalancerWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'chemistry', activeLab.title)}
+            onCheck={(kidAnswer, isCorrect) => recordLabCheck(activeLab, kidAnswer, isCorrect)}
+            onSolved={() => finishLab(activeLab, 'chemistry')}
             alreadyScored={completedLabs.includes(activeLab.id)}
             labScore={labScore}
             overallScore={overallScore}
@@ -102,7 +173,8 @@ export function LabDeckMode({
           <ForceBalanceWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'physics', activeLab.title)}
+            onCheck={(kidAnswer, isCorrect) => recordLabCheck(activeLab, kidAnswer, isCorrect)}
+            onSolved={() => finishLab(activeLab, 'physics')}
             alreadyScored={completedLabs.includes(activeLab.id)}
             labScore={labScore}
             overallScore={overallScore}
@@ -112,7 +184,8 @@ export function LabDeckMode({
           <RupeeMarketWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'math', activeLab.title)}
+            onCheck={(kidAnswer, isCorrect) => recordLabCheck(activeLab, kidAnswer, isCorrect)}
+            onSolved={() => finishLab(activeLab, 'math')}
             alreadyScored={completedLabs.includes(activeLab.id)}
             labScore={labScore}
             overallScore={overallScore}
@@ -122,11 +195,14 @@ export function LabDeckMode({
           <SentenceForgeWorkbench
             key={activeLab.id}
             puzzle={activeLab}
-            onSolved={() => onCompleteLab(activeLab.id, 'english', activeLab.title)}
+            onCheck={(kidAnswer, isCorrect) => recordLabCheck(activeLab, kidAnswer, isCorrect)}
+            onSolved={() => finishLab(activeLab, 'english')}
             alreadyScored={completedLabs.includes(activeLab.id)}
             labScore={labScore}
             overallScore={overallScore}
           />
+        )}
+          </>
         )}
       </div>
     </div>
@@ -172,12 +248,14 @@ function LabAssistFooter({
 /* ==================== 1. CHEMISTRY EQUATION BALANCER ==================== */
 function ChemBalancerWorkbench({
   puzzle,
+  onCheck,
   onSolved,
   alreadyScored,
   labScore,
   overallScore,
 }: {
   puzzle: ChemLabPuzzle;
+  onCheck: (kidAnswer: string, isCorrect: boolean) => void;
   onSolved: () => void;
   alreadyScored?: boolean;
   labScore?: ScoreBucket;
@@ -214,6 +292,7 @@ function ChemBalancerWorkbench({
   }
 
   function handleCheck() {
+    onCheck(formatChemEquation(puzzle, coeffs), isBalanced);
     if (isBalanced) {
       setFeedback({ type: 'ok', text: `Balanced! ${puzzle.explanation}` });
       if (!rewarded) {
@@ -351,12 +430,14 @@ function ChemBalancerWorkbench({
 /* ==================== 2. PHYSICS FORCE THRUSTER LAB ==================== */
 function ForceBalanceWorkbench({
   puzzle,
+  onCheck,
   onSolved,
   alreadyScored,
   labScore,
   overallScore,
 }: {
   puzzle: ForceLabPuzzle;
+  onCheck: (kidAnswer: string, isCorrect: boolean) => void;
   onSolved: () => void;
   alreadyScored?: boolean;
   labScore?: ScoreBucket;
@@ -375,6 +456,7 @@ function ForceBalanceWorkbench({
   const shiftX = Math.max(-70, Math.min(70, net * 6));
 
   function handleCheck() {
+    onCheck(formatForceAnswer(leftF, rightF), net === puzzle.targetNet);
     if (net === puzzle.targetNet) {
       setFeedback({ type: 'ok', text: `Thrusters locked! ${puzzle.explanation}` });
       if (!rewarded) {
@@ -501,12 +583,14 @@ function ForceBalanceWorkbench({
 /* ==================== 3. JUNIOR INDIAN RUPEE SPACE MARKET ==================== */
 function RupeeMarketWorkbench({
   puzzle,
+  onCheck,
   onSolved,
   alreadyScored,
   labScore,
   overallScore,
 }: {
   puzzle: RupeeLabPuzzle;
+  onCheck: (kidAnswer: string, isCorrect: boolean) => void;
   onSolved: () => void;
   alreadyScored?: boolean;
   labScore?: ScoreBucket;
@@ -533,6 +617,7 @@ function RupeeMarketWorkbench({
   }
 
   function handlePay() {
+    onCheck(formatRupeeAnswer(tray), total === puzzle.targetRupees);
     if (total === puzzle.targetRupees) {
       setFeedback({ type: 'ok', text: `Awesome! You paid exact change ₹${puzzle.targetRupees} for the ${puzzle.itemName}!` });
       if (!rewarded) {
@@ -650,12 +735,14 @@ function RupeeMarketWorkbench({
 /* ==================== 4. ENGLISH SENTENCE & VOICE FORGE ==================== */
 function SentenceForgeWorkbench({
   puzzle,
+  onCheck,
   onSolved,
   alreadyScored,
   labScore,
   overallScore,
 }: {
   puzzle: SentenceLabPuzzle;
+  onCheck: (kidAnswer: string, isCorrect: boolean) => void;
   onSolved: () => void;
   alreadyScored?: boolean;
   labScore?: ScoreBucket;
@@ -675,6 +762,7 @@ function SentenceForgeWorkbench({
     const ok =
       chosen.length === puzzle.expectedTokens.length &&
       chosen.every((tok, idx) => tok === puzzle.expectedTokens[idx]);
+    onCheck(formatSentenceAnswer(chosen), ok);
     if (ok) {
       setFeedback({ type: 'ok', text: `Spot on! ${puzzle.explanation}` });
       if (!rewarded) {

@@ -10,10 +10,11 @@ const DIFFICULTY_LABEL: Record<DifficultyId, string> = {
   3: 'Challenge',
 };
 
-export function preferenceSummary(progress: Pick<PlayerProgress, 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking'>): string {
+export function preferenceSummary(progress: Pick<PlayerProgress, 'grade' | 'focusSubjects' | 'difficulty' | 'negativeMarking' | 'timedSets'>): string {
   const subjects = progress.focusSubjects.map((subject) => SUBJECT_META[subject]?.label ?? subject).join(', ');
   const marking = progress.negativeMarking ? 'marking on' : 'marking off';
-  return `Class ${progress.grade} • ${subjects || 'all subjects'} • ${DIFFICULTY_LABEL[progress.difficulty]} • ${marking}`;
+  const timing = progress.timedSets ? 'timed sets' : 'untimed sets';
+  return `Class ${progress.grade} • ${subjects || 'all subjects'} • ${DIFFICULTY_LABEL[progress.difficulty]} • ${marking} • ${timing}`;
 }
 
 export function snapshotProgress(progress: PlayerProgress): Omit<PlayerProgress, 'milestones'> {
@@ -69,6 +70,7 @@ export function restoreMilestone(progress: PlayerProgress, milestoneId: string):
     ...structuredClone(milestone.snapshot),
     landingSeen: true,
     milestones: progress.milestones ?? [],
+    completedSets: progress.completedSets ?? [],
   };
 }
 
@@ -80,6 +82,7 @@ export function preferencesChanged(
     prev.grade !== next.grade ||
     prev.difficulty !== next.difficulty ||
     prev.negativeMarking !== next.negativeMarking ||
+    prev.timedSets !== next.timedSets ||
     prev.focusSubjects.join(',') !== next.focusSubjects.join(',')
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Flame, Lightbulb, Shuffle, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Flame, Lightbulb, Shuffle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ART } from '../../assets/art';
 import { difficultyLabel, resolveAdaptiveDifficulty, type AdaptiveMap } from '../../engine/adaptive';
@@ -6,9 +6,13 @@ import { getChaptersFor, SUBJECT_META } from '../../engine/curriculum';
 import { buildTrackedQuestionDeck } from '../../engine/questionBank';
 import { questionKey } from '../../engine/questionPicker';
 import { formatScore, type ScoreBucket } from '../../engine/scoring';
-import type { BoardTrack, DifficultyId, GameModeId, Grade, QuizQuestion, SubjectId } from '../../types/game';
+import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
+import { elapsedSince } from '../../engine/setTimer';
+import type { BoardTrack, CompletedSet, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
+import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
+import { SetTimer } from '../SetTimer';
 
 interface OrbitSprintModeProps {
   grade: Grade;
@@ -33,7 +37,9 @@ interface OrbitSprintModeProps {
   difficulty: DifficultyId;
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
+  timedSets: boolean;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
+  onSetComplete: (set: CompletedSet) => void;
 }
 
 export function OrbitSprintMode({
@@ -52,7 +58,9 @@ export function OrbitSprintMode({
   difficulty,
   adaptiveLevels,
   negativeMarking,
+  timedSets,
   onDeckServed,
+  onSetComplete,
 }: OrbitSprintModeProps) {
   const chapters = useMemo(() => getChaptersFor(grade, board), [grade, board]);
   const blockedKeys = Array.from(new Set([...seenQuestionKeys, ...scoredQuestionKeys]));
@@ -67,7 +75,7 @@ export function OrbitSprintMode({
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
     buildTrackedQuestionDeck(grade, board, {
-      count: 5,
+      count: 8,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects,
@@ -83,6 +91,10 @@ export function OrbitSprintMode({
   const [roundCombo, setRoundCombo] = useState(0);
   const [roundDone, setRoundDone] = useState(false);
   const [practiceOnly, setPracticeOnly] = useState(false);
+  const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
+  const reviewRef = useRef<SetReviewItem[]>([]);
+  const startedAtRef = useRef(0);
+  const [timerKey, setTimerKey] = useState('orbit-start');
   const [loadedRoundKey, setLoadedRoundKey] = useState(roundKey);
 
   if (loadedRoundKey !== roundKey) {
@@ -90,7 +102,7 @@ export function OrbitSprintMode({
     setActiveChapterId(null);
     setDeck(
       buildTrackedQuestionDeck(grade, board, {
-        count: 5,
+        count: 8,
         seenKeys: blockedKeys,
         lastKey: lastQuestionKey,
         focusSubjects,
@@ -106,7 +118,13 @@ export function OrbitSprintMode({
     setRoundCombo(0);
     setRoundDone(false);
     setPracticeOnly(false);
+    setFinishedSet(null);
   }
+
+  useEffect(() => {
+    reviewRef.current = [];
+    startedAtRef.current = Date.now();
+  }, [roundKey]);
 
   const activeChapter = chapters.find((c) => c.id === activeChapterId) ?? null;
 
@@ -115,7 +133,7 @@ export function OrbitSprintMode({
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: ch?.subject,
       chapterId: ch?.id,
-      count: 5,
+      count: 8,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: chapterId ? undefined : focusSubjects,
@@ -136,6 +154,10 @@ export function OrbitSprintMode({
     setRoundCombo(0);
     setRoundDone(false);
     setPracticeOnly(false);
+    reviewRef.current = [];
+    setFinishedSet(null);
+    startedAtRef.current = Date.now();
+    setTimerKey(`orbit-${Date.now()}`);
   }
 
   useEffect(() => {
@@ -162,6 +184,8 @@ export function OrbitSprintMode({
       seenQuestionKeys.includes(key) ? seenQuestionKeys : [...seenQuestionKeys, key],
       key
     );
+    const nextReview = [...reviewRef.current, reviewFromQuestion(currentQ, optIdx, alreadyScored)];
+    reviewRef.current = nextReview;
     if (correct) {
       if (!alreadyScored) setRoundScore((s) => s + 1);
       setRoundCombo((c) => c + 1);
@@ -191,7 +215,16 @@ export function OrbitSprintMode({
 
   function handleNext() {
     if (idx + 1 >= deck.length) {
+      const set = buildCompletedSet({
+        mode: 'sprint',
+        title: activeChapter ? `Orbit Sprint • ${activeChapter.title}` : 'Orbit Sprint • Random Mix',
+        items: reviewRef.current,
+        negativeMarking,
+        elapsedSeconds: timedSets ? elapsedSince(startedAtRef.current) : undefined,
+      });
+      setFinishedSet(set);
       setRoundDone(true);
+      onSetComplete(set);
       onAttemptComplete({
         subject: activeChapter?.subject,
         chapterId: activeChapterId,
@@ -314,38 +347,21 @@ export function OrbitSprintMode({
               background: 'var(--bg-elevated)',
             }}
           >
-            {roundDone ? (
-              <div style={{ textAlign: 'center', padding: '18px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-                <Sparkles size={40} color="#f59e0b" />
-                <h2 style={{ margin: 0, fontSize: '23px' }}>
-                  Orbit Complete!
-                </h2>
-                <div className="score-panel">
-                  <div><strong>{roundScore}</strong><span>This attempt</span></div>
-                  <div>
-                    <strong>
-                      {formatScore(
-                        activeChapterId
-                          ? chapterScores[`chapter:${activeChapterId}`]
-                          : overallScore
-                      )}
-                    </strong>
-                    <span>{activeChapterId ? 'Chapter total' : 'Overall total'}</span>
-                  </div>
-                  <div><strong>{formatScore(overallScore)}</strong><span>Overall total</span></div>
-                </div>
-                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '15px', maxWidth: 440 }}>
-                  This attempt adds to the stored total. A later retake uses unused questions and cannot replace the earlier score.
-                </p>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 6 }}>
-                  <button type="button" className="btn btn-primary" onClick={() => startRound(activeChapterId)}>
-                    Play Fresh Round
-                  </button>
-                  <button type="button" className="btn btn-accent" onClick={() => startRound(null)}>
-                    <Shuffle size={16} /> Random Mix
-                  </button>
-                </div>
-              </div>
+            {roundDone && finishedSet ? (
+              <EndOfSetScreen
+                set={finishedSet}
+                overallScore={overallScore}
+                actions={
+                  <>
+                    <button type="button" className="btn btn-primary" onClick={() => startRound(activeChapterId)}>
+                      Play Fresh Round
+                    </button>
+                    <button type="button" className="btn btn-accent" onClick={() => startRound(null)}>
+                      <Shuffle size={16} /> Random Mix
+                    </button>
+                  </>
+                }
+              />
             ) : currentQ ? (
               <div>
                 {/* Progress & Combo Bar */}
@@ -353,8 +369,11 @@ export function OrbitSprintMode({
                   <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--c-blue)', textTransform: 'uppercase' }}>
                     {activeChapter ? activeChapter.title : 'Random Mix'} • {SUBJECT_META[currentQ.subject].label} • {difficultyLabel(currentQ.difficulty)} • {idx + 1}/{deck.length}
                   </span>
-                  <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
-                    <Flame size={13} /> {roundCombo}x Combo
+                  <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+                    <SetTimer timed={timedSets} active={!roundDone} resetKey={timerKey} />
+                    <span className="stat-chip accent" style={{ padding: '4px 10px', fontSize: '12px' }}>
+                      <Flame size={13} /> {roundCombo}x Combo
+                    </span>
                   </span>
                 </div>
 
