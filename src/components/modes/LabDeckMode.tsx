@@ -16,6 +16,7 @@ import { elapsedSince } from '../../engine/setTimer';
 import type {
   ChemLabPuzzle,
   CompletedSet,
+  CurriculumTrackId,
   ForceLabPuzzle,
   Grade,
   LabPuzzle,
@@ -28,6 +29,7 @@ import { ChoiceToggle } from '../ChoiceToggle';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { SetTimer } from '../SetTimer';
+import { TrackNotReady } from '../TrackNotReady';
 
 interface LabDeckModeProps {
   grade: Grade;
@@ -38,6 +40,7 @@ interface LabDeckModeProps {
   onCompleteLab: (labId: string, subject: SubjectId, labTitle: string) => void;
   onSetComplete: (set: CompletedSet) => void;
   timedSets: boolean;
+  curriculumTracks?: CurriculumTrackId[];
 }
 
 const LAB_KIND_LABELS: Record<LabPuzzle['kind'], { tag: string; subject: SubjectId }> = {
@@ -56,10 +59,15 @@ export function LabDeckMode({
   onCompleteLab,
   onSetComplete,
   timedSets,
+  curriculumTracks,
 }: LabDeckModeProps) {
-  // Show every lab open anytime, ordering preferred subjects and current class first
+  // Show every matching lab open anytime, ordering preferred subjects and current class first
   const orderedLabs = useMemo(() => {
-    return [...LAB_PUZZLES].sort((a, b) => {
+    const selected = curriculumTracks?.length ? curriculumTracks : null;
+    const matching = selected
+      ? LAB_PUZZLES.filter((lab) => lab.boards.some((track) => selected.includes(track)))
+      : [...LAB_PUZZLES];
+    return matching.sort((a, b) => {
       const aMatch = grade >= a.grades[0] && grade <= a.grades[1] ? 0 : 1;
       const bMatch = grade >= b.grades[0] && grade <= b.grades[1] ? 0 : 1;
       if (aMatch !== bMatch) return aMatch - bMatch;
@@ -67,9 +75,9 @@ export function LabDeckMode({
       const bFocus = focusSubjects.includes(LAB_KIND_LABELS[b.kind].subject) ? 0 : 1;
       return aFocus - bFocus;
     });
-  }, [grade, focusSubjects]);
+  }, [grade, focusSubjects, curriculumTracks]);
 
-  const [selectedId, setSelectedId] = useState<string>(orderedLabs[0].id);
+  const [selectedId, setSelectedId] = useState<string>(orderedLabs[0]?.id ?? '');
   const [finishedSet, setFinishedSet] = useState<CompletedSet | null>(null);
   const reviewRef = useRef<SetReviewItem[]>([]);
   const startedAtRef = useRef(0);
@@ -105,6 +113,10 @@ export function LabDeckMode({
     });
     setFinishedSet(set);
     onSetComplete(set);
+  }
+
+  if (!activeLab) {
+    return <TrackNotReady />;
   }
 
   return (

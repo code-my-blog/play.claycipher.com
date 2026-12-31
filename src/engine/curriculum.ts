@@ -1,5 +1,16 @@
 import { ART } from '../assets/art';
 import type { AgeTier, BoardTrack, BossProfile, ChapterNode, CurriculumTrackId, Grade, SubjectId } from '../types/game';
+import {
+  CURRICULUM_TRACK_IDS as SELECTION_TRACK_IDS,
+  EXAM_TRACK_IDS as SELECTION_EXAM_TRACKS,
+  INDIAN_SCHOOL_TRACKS,
+  MIX_ALL_TRACKS,
+  SCHOOL_TRACK_IDS,
+  notReadyTracks,
+  playableTracks,
+  trackHasQuestions,
+  uniqueTracks,
+} from './curriculumSelection';
 
 export function getAgeTier(grade: Grade): AgeTier {
   if (grade <= 5) return 'junior';
@@ -26,11 +37,28 @@ export const SUBJECT_META: Record<
   english: { label: 'English', shortLabel: 'English', realmName: 'Word Forge', colorToken: 'var(--c-coral)' },
 };
 
-export const CURRICULUM_TRACK_IDS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'];
+export const CURRICULUM_TRACK_IDS: CurriculumTrackId[] = [...SELECTION_TRACK_IDS];
+export const EXAM_TRACK_IDS: CurriculumTrackId[] = [...SELECTION_EXAM_TRACKS];
 export type { CurriculumTrackId };
 
-export const INDIAN_CURRICULUM_TRACKS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana'];
-export const ALL_CURRICULUM_TRACKS: CurriculumTrackId[] = [...CURRICULUM_TRACK_IDS];
+export const INDIAN_CURRICULUM_TRACKS: CurriculumTrackId[] = [...INDIAN_SCHOOL_TRACKS];
+export const ALL_CURRICULUM_TRACKS: CurriculumTrackId[] = [...MIX_ALL_TRACKS];
+export const CHAPTER_TRACKS: CurriculumTrackId[] = [...SCHOOL_TRACK_IDS, ...SELECTION_EXAM_TRACKS];
+
+export type CurriculumCountryId = 'india' | 'usa' | 'uk' | 'japan' | 'china' | 'singapore';
+
+export const CURRICULUM_COUNTRIES: {
+  id: CurriculumCountryId;
+  name: string;
+  tracks: CurriculumTrackId[];
+}[] = [
+  { id: 'india', name: 'India', tracks: [...INDIAN_SCHOOL_TRACKS] },
+  { id: 'usa', name: 'USA', tracks: ['usa'] },
+  { id: 'uk', name: 'UK', tracks: ['uk'] },
+  { id: 'japan', name: 'Japan', tracks: ['japan'] },
+  { id: 'china', name: 'China', tracks: ['china'] },
+  { id: 'singapore', name: 'Singapore', tracks: ['singapore'] },
+];
 
 export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: string }> = {
   cbse: {
@@ -45,6 +73,14 @@ export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: str
     name: 'Telangana State',
     detail: "I'll follow Telangana State chapters, including school and intermediate years.",
   },
+  usa: {
+    name: 'USA',
+    detail: "I'll follow USA class chapters with you.",
+  },
+  uk: {
+    name: 'UK',
+    detail: "I'll follow UK class chapters with you.",
+  },
   japan: {
     name: 'Japan',
     detail: "I'll follow Japan class chapters with you.",
@@ -57,7 +93,68 @@ export const TRACK_LABELS: Record<CurriculumTrackId, { name: string; detail: str
     name: 'Singapore',
     detail: "I'll follow Singapore class chapters with you.",
   },
+  eamcet: {
+    name: 'EAMCET',
+    detail: "I'll use EAMCET practice with you.",
+  },
+  'jee-main': {
+    name: 'JEE Main',
+    detail: "I'll use JEE Main practice with you. JEE Main is the entrance exam used for IIT admission.",
+  },
+  'jee-advanced': {
+    name: 'JEE Advanced',
+    detail: "I'll use JEE Advanced practice with you. JEE Advanced is the IIT entrance exam after JEE Main.",
+  },
+  neet: {
+    name: 'NEET',
+    detail: "I'll use NEET practice with you.",
+  },
+  sat: {
+    name: 'SAT',
+    detail: "I'll use SAT practice with you.",
+  },
+  act: {
+    name: 'ACT',
+    detail: "I'll use ACT practice with you.",
+  },
+  ap: {
+    name: 'AP',
+    detail: "I'll use AP practice with you.",
+  },
+  gcse: {
+    name: 'GCSE',
+    detail: "I'll use GCSE practice with you.",
+  },
+  'a-level': {
+    name: 'A-level',
+    detail: "I'll use A-level practice with you.",
+  },
+  psle: {
+    name: 'PSLE',
+    detail: "I'll use PSLE practice with you.",
+  },
+  'o-level': {
+    name: 'O-level',
+    detail: "I'll use O-level practice with you.",
+  },
+  gaokao: {
+    name: 'Gaokao',
+    detail: "I'll use Gaokao practice with you.",
+  },
+  'japan-common-test': {
+    name: 'Common Test',
+    detail: "I'll use Common Test for University Admissions practice with you.",
+  },
 };
+
+export const EXAM_GROUPS: { country: string; tracks: CurriculumTrackId[] }[] = [
+  { country: 'India', tracks: ['eamcet', 'jee-main', 'jee-advanced', 'neet'] },
+  { country: 'USA', tracks: ['sat', 'act', 'ap'] },
+  { country: 'UK', tracks: ['gcse', 'a-level'] },
+  { country: 'Singapore', tracks: ['psle', 'o-level'] },
+  { country: 'China', tracks: ['gaokao'] },
+  { country: 'Japan', tracks: ['japan-common-test'] },
+];
 
 export const BOARD_LABELS: Record<BoardTrack, { name: string; detail: string }> = {
   combined: {
@@ -76,7 +173,7 @@ export const MIX_LABELS = {
   },
   mixAll: {
     name: 'Mix all',
-    detail: "I'll mix CBSE, ICSE / ISC, Telangana State, Japan, China, and Singapore for you.",
+    detail: "I'll mix India, USA, UK, Japan, China, and Singapore for you.",
   },
 } as const;
 
@@ -90,11 +187,28 @@ export function isCurriculumTrackId(value: unknown): value is CurriculumTrackId 
 }
 
 export function uniqueCurriculumTracks(values: readonly unknown[] | null | undefined): CurriculumTrackId[] {
-  const next: CurriculumTrackId[] = [];
-  for (const value of values ?? []) {
-    if (isCurriculumTrackId(value) && !next.includes(value)) next.push(value);
+  return uniqueTracks(values);
+}
+
+export { notReadyTracks, playableTracks, trackHasQuestions };
+
+export function countryIsSelected(countryId: CurriculumCountryId, tracks: readonly CurriculumTrackId[]): boolean {
+  const country = CURRICULUM_COUNTRIES.find((item) => item.id === countryId);
+  return Boolean(country?.tracks.some((track) => tracks.includes(track)));
+}
+
+export function toggleCountryTracks(
+  countryId: CurriculumCountryId,
+  tracks: readonly CurriculumTrackId[]
+): CurriculumTrackId[] {
+  const country = CURRICULUM_COUNTRIES.find((item) => item.id === countryId);
+  if (!country) return uniqueCurriculumTracks(tracks);
+  const selected = countryIsSelected(countryId, tracks);
+  if (selected) {
+    const next = tracks.filter((track) => !country.tracks.includes(track));
+    return next.length > 0 ? uniqueCurriculumTracks(next) : uniqueCurriculumTracks(tracks);
   }
-  return next;
+  return uniqueCurriculumTracks([...tracks, ...country.tracks]);
 }
 
 export function tracksFromLegacyBoard(board: BoardTrack): CurriculumTrackId[] {
@@ -153,7 +267,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Station 1',
     subject: 'math',
     grades: [1, 5],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll practice addition, multiplication, place value, Indian ₹, and lakhs.",
   },
   {
@@ -162,7 +276,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Station 2',
     subject: 'math',
     grades: [3, 5],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll work with halves, quarters, perimeter, area, and metric units.",
   },
   {
@@ -171,7 +285,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Station 3',
     subject: 'science',
     grades: [1, 5],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll explore plants, the water cycle, the solar system, the human body, and habitats.",
   },
   {
@@ -180,7 +294,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Station 4',
     subject: 'english',
     grades: [1, 5],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll practice nouns, verbs, tenses, opposites, and clean sentences.",
   },
 
@@ -191,7 +305,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Orbit 1',
     subject: 'math',
     grades: [6, 8],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll solve linear equations, percentages, profit and loss in ₹, and geometry.",
   },
   {
@@ -200,7 +314,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Orbit 2',
     subject: 'physics',
     grades: [6, 8],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll look at net force, pressure, speed, reflection, and electric circuits.",
   },
   {
@@ -209,7 +323,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Orbit 3',
     subject: 'chemistry',
     grades: [6, 8],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll learn elements, symbols, physical and chemical changes, acids, and bases.",
   },
   {
@@ -218,7 +332,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Orbit 4',
     subject: 'biology',
     grades: [6, 8],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll study cell organelles, photosynthesis, respiration, and ecosystems.",
   },
   {
@@ -227,7 +341,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Orbit 5',
     subject: 'english',
     grades: [6, 8],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll practice active and passive voice, clauses, prepositions, and idioms.",
   },
 
@@ -238,7 +352,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Sector 1',
     subject: 'math',
     grades: [9, 12],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll work with roots, arithmetic progressions, trigonometry, and derivatives.",
   },
   {
@@ -247,7 +361,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Sector 2',
     subject: 'physics',
     grades: [9, 12],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll study spherical mirrors, Ohm's law, Newton's laws, and equations of motion.",
   },
   {
@@ -256,7 +370,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Sector 3',
     subject: 'chemistry',
     grades: [9, 12],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll balance equations and look at periodic trends, valency, pH, and stoichiometry.",
   },
   {
@@ -265,7 +379,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Sector 4',
     subject: 'biology',
     grades: [9, 12],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll study circulation, the nephron, Mendelian heredity, and cellular energetics.",
   },
   {
@@ -274,7 +388,7 @@ export const CHAPTER_MAP: ChapterNode[] = [
     planetName: 'Sector 5',
     subject: 'english',
     grades: [9, 12],
-    boards: ['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore'],
+    boards: CHAPTER_TRACKS,
     summary: "We'll practice direct and indirect speech, synthesis, modifiers, and vocabulary.",
   },
 ];

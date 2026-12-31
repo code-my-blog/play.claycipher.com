@@ -1,8 +1,15 @@
 import { Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ART } from '../assets/art';
-import { getSubjectsForGrade, SUBJECT_META } from '../engine/curriculum';
+import {
+  curriculumSelectionPatch,
+  getSubjectsForGrade,
+  SUBJECT_META,
+  tracksFromProgress,
+  type CurriculumTrackId,
+} from '../engine/curriculum';
 import type { DifficultyId, Grade, PlayerProgress, SubjectId } from '../types/game';
+import { CurriculumPicker } from './CurriculumPicker';
 
 interface PreferenceScreenProps {
   progress: PlayerProgress;
@@ -24,6 +31,7 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
   const [focusSubjects, setFocusSubjects] = useState<SubjectId[]>(
     progress.focusSubjects.length > 0 ? progress.focusSubjects : getSubjectsForGrade(progress.grade)
   );
+  const [curriculumTracks, setCurriculumTracks] = useState<CurriculumTrackId[]>(tracksFromProgress(progress));
 
   const availableSubjects = useMemo(() => getSubjectsForGrade(grade), [grade]);
 
@@ -57,6 +65,9 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
       preferencesSet: true,
       preferencesCleared: false,
       onboarded: true,
+      ...curriculumSelectionPatch(curriculumTracks),
+      readyQuestionIds: [],
+      readyPoolCursor: 0,
     });
   }
 
@@ -88,6 +99,11 @@ export function PreferenceScreen({ progress, onSave }: PreferenceScreenProps) {
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="preference-block">
+          <h2>Countries and exams</h2>
+          <CurriculumPicker tracks={curriculumTracks} onChange={setCurriculumTracks} />
         </section>
 
         <section className="preference-block">

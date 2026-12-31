@@ -352,6 +352,7 @@ export function App() {
             onCompleteLab={handleCompleteLab}
             onSetComplete={handleSetComplete}
             timedSets={progress.timedSets}
+            curriculumTracks={progress.curriculumTracks}
           />
         )}
 

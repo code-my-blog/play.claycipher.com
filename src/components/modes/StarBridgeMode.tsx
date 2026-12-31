@@ -10,6 +10,7 @@ import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
+import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
@@ -270,6 +271,10 @@ export function StarBridgeMode({
       setBattleLog(`I blocked that! I'm still here. Try me again. Tip: ${currentQ.hint}`);
       window.setTimeout(() => advanceAfterHit(), 1400);
     }
+  }
+
+  if (deck.length === 0 || !currentQ) {
+    return <TrackNotReady />;
   }
 
   return (

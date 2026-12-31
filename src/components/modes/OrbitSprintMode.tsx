@@ -10,6 +10,7 @@ import { buildCompletedSet, reviewFromQuestion } from '../../engine/setHistory';
 import { elapsedSince } from '../../engine/setTimer';
 import type { BoardTrack, CompletedSet, CurriculumMode, CurriculumTrackId, DifficultyId, GameModeId, Grade, QuizQuestion, SetReviewItem, SubjectId } from '../../types/game';
 import { ChoiceToggle } from '../ChoiceToggle';
+import { TrackNotReady } from '../TrackNotReady';
 import { EndOfSetScreen } from '../EndOfSetScreen';
 import { HintNudge } from '../HintNudge';
 import { MathText } from '../MathText';
@@ -330,6 +331,8 @@ export function OrbitSprintMode({
                   </>
                 }
               />
+            ) : deck.length === 0 ? (
+              <TrackNotReady />
             ) : currentQ ? (
               <div>
                 {/* Progress & Combo Bar */}
