@@ -39,6 +39,7 @@ interface RevisionModeProps {
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
   timedSets: boolean;
+  questionCount: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
 }
@@ -60,6 +61,7 @@ export function RevisionMode({
   adaptiveLevels,
   negativeMarking,
   timedSets,
+  questionCount,
   onDeckServed,
   onSetComplete,
 }: RevisionModeProps) {
@@ -99,7 +101,7 @@ export function RevisionMode({
 
   const currentQ = deck[idx];
   const modeId: GameModeId = path === 'exam' ? 'exam' : 'revise';
-  const roundCount = 8;
+  const roundCount = questionCount;
 
   function sessionOptions(extraSeen: string[] = []) {
     const seenKeys = Array.from(new Set([...blockedRef.current, ...extraSeen]));

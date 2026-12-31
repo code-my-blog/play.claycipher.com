@@ -37,6 +37,7 @@ interface StarBridgeModeProps {
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
   timedSets: boolean;
+  questionCount: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
 }
@@ -57,6 +58,7 @@ export function StarBridgeMode({
   adaptiveLevels,
   negativeMarking,
   timedSets,
+  questionCount,
   onDeckServed,
   onSetComplete,
 }: StarBridgeModeProps) {
@@ -70,7 +72,7 @@ export function StarBridgeMode({
   function dealDeck(sub: SubjectId | 'all') {
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: sub === 'all' ? undefined : sub,
-      count: 10,
+      count: questionCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: sub === 'all' ? focusSubjects : undefined,
@@ -89,7 +91,7 @@ export function StarBridgeMode({
   const [bossHp, setBossHp] = useState(BOSS_ROSTER[0].maxHp);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
     buildTrackedQuestionDeck(grade, board, {
-      count: 10,
+      count: questionCount,
       seenKeys: [...seenQuestionKeys, ...scoredQuestionKeys],
       lastKey: lastQuestionKey,
       focusSubjects,

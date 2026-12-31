@@ -2,6 +2,7 @@ import type { GameModeId, PlayerProgress, QuizQuestion, SubjectId } from '../typ
 import { applyAdaptiveResult } from './adaptive';
 import { applyMastery, conceptsForQuestion } from './mastery';
 import { mergeMilestones, normalizeMilestones } from './milestones';
+import { defaultRankState, hydrateRankFromSets, mergeRankState, normalizeRankState } from './ranks';
 import { mergeCompletedSets, normalizeCompletedSets } from './setHistory';
 import {
   addAttemptCount,
@@ -63,6 +64,7 @@ export function createDefaultProgress(): PlayerProgress {
     modeScores: {},
     milestones: [],
     completedSets: [],
+    ...defaultRankState(),
   };
 }
 
@@ -72,7 +74,7 @@ export function loadProgress(): PlayerProgress {
     if (!raw) return createDefaultProgress();
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const defaults = createDefaultProgress();
-    return {
+    const loaded: PlayerProgress = {
       ...defaults,
       ...parsed,
       // Returning players who already have a save should not be forced through first-visit again.
@@ -107,7 +109,12 @@ export function loadProgress(): PlayerProgress {
       },
       milestones: normalizeMilestones(parsed.milestones),
       completedSets: normalizeCompletedSets(parsed.completedSets),
+      ...normalizeRankState(parsed),
     };
+    if (parsed.rankId == null) {
+      return hydrateRankFromSets({ ...loaded, rankId: undefined as unknown as PlayerProgress['rankId'], rankSetPercents: [] });
+    }
+    return loaded;
   } catch {
     return createDefaultProgress();
   }
@@ -298,6 +305,7 @@ export function mergeProgress(local: PlayerProgress, remote: Partial<PlayerProgr
     landingSeen: Boolean(local.landingSeen || remote.landingSeen || local.preferencesSet || remote.preferencesSet),
     milestones: mergeMilestones(local.milestones, remote.milestones),
     completedSets: mergeCompletedSets(local.completedSets, remote.completedSets),
+    ...mergeRankState(normalizeRankState(local), remote),
     ...mergedPreferences(local, remote),
   };
 }

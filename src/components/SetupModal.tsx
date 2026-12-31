@@ -9,6 +9,7 @@ import {
 } from '../engine/cloudSync';
 import { BOARD_LABELS, SUBJECT_META } from '../engine/curriculum';
 import { CONCEPTS, masteryLabel } from '../engine/mastery';
+import { PLAY_RANKS, rankGrowthCopy, rankProgress } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
 import { formatSetDate, formatSetScore, MODE_LABELS } from '../engine/setHistory';
 import { getLevelFromXp } from '../engine/storage';
@@ -617,6 +618,23 @@ export function SetupModal({
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 4 }}>
                   Scores add up across every attempt. A retake never replaces an earlier chapter, subject, or overall total.
                 </div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: 8 }}>
+                  {rankGrowthCopy(progress)}
+                </div>
+                <ol className="rank-ladder">
+                  {PLAY_RANKS.map((rank) => {
+                    const current = rankProgress(progress).current.id === rank.id;
+                    return (
+                      <li key={rank.id} className={current ? 'current' : ''}>
+                        <strong>{rank.name}</strong>
+                        <span>
+                          {rank.questionCount} questions
+                          {rank.advance ? ` • next needs ${rank.advance.setsRequired} sets at ${rank.advance.gradeNeeded}` : ' • top rank'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
               <button type="button" className="btn btn-sm btn-coral" onClick={onReset}>
                 <RotateCcw size={14} /> Reset Local

@@ -93,6 +93,7 @@ export function LandingScreen({ onContinue, onOpenPrivacy }: LandingScreenProps)
             <li>A parent email is optional and never required to play.</li>
             <li>Guest progress stays on this device unless you sign in to save it.</li>
             <li>Every class, lab, chapter, and boss stays open.</li>
+            <li>New players start at Spark with 5 questions in a set. Comet opens at an A+ average, Nebula and Galaxy at A++, and Cosmos at A+++. A+ is 90% to 94%, A++ is 95% to 97%, and A+++ is 98% to 100%. Classes, labs, chapters, and bosses stay open. Scores keep adding up.</li>
           </ul>
           <p className="landing-note">
             Read the full{' '}

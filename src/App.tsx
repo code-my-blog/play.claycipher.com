@@ -32,6 +32,7 @@ import {
   resetProgress,
   saveProgress,
 } from './engine/storage';
+import { applyRankFromSet, rankHudLabel, rankProgress } from './engine/ranks';
 import { appendCompletedSet } from './engine/setHistory';
 import type { CompletedSet, GameModeId, PlayerProgress, QuizQuestion, SubjectId, ThemeId } from './types/game';
 
@@ -242,7 +243,7 @@ export function App() {
   }
 
   function handleSetComplete(set: CompletedSet) {
-    setProgress((prev) => appendCompletedSet(prev, set));
+    setProgress((prev) => applyRankFromSet(appendCompletedSet(prev, set), set));
   }
 
   const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
@@ -261,6 +262,7 @@ export function App() {
     adaptiveLevels: progress.adaptiveLevels,
     negativeMarking: progress.negativeMarking,
     timedSets: progress.timedSets,
+    questionCount: rankProgress(progress).questionCount,
     onDeckServed: handleDeckServed,
     onSetComplete: handleSetComplete,
   };
@@ -282,7 +284,7 @@ export function App() {
           className="game-panel-line"
           onClick={() => setPanelOpen(true)}
         >
-          {formatScore(progress.overallScore)} • streak {progress.streak} • {progress.defeatedBosses.length} boss{progress.defeatedBosses.length === 1 ? '' : 'es'} beaten
+          {rankHudLabel(progress)} • {formatScore(progress.overallScore)} • streak {progress.streak}
         </button>
       )}
 
@@ -356,6 +358,7 @@ export function App() {
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
+            questionCount={rankProgress(progress).questionCount}
             onDeckServed={handleDeckServed}
             onSetComplete={handleSetComplete}
           />
@@ -379,6 +382,7 @@ export function App() {
             adaptiveLevels={progress.adaptiveLevels}
             negativeMarking={progress.negativeMarking}
             timedSets={progress.timedSets}
+            questionCount={rankProgress(progress).questionCount}
             onDeckServed={handleDeckServed}
             onSetComplete={handleSetComplete}
           />

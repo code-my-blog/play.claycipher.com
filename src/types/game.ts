@@ -132,6 +132,8 @@ export interface CompletedSet {
   elapsedSeconds?: number;
 }
 
+export type RankId = 'spark' | 'comet' | 'nebula' | 'galaxy' | 'cosmos';
+
 export type MilestoneReason = 'preferences' | 'game' | 'mastery' | 'reset';
 
 export interface PlayMilestone {
@@ -180,4 +182,6 @@ export interface PlayerProgress {
   modeScores: Record<string, { correct: number; attempted: number; attempts: number; points: number }>;
   milestones: PlayMilestone[];
   completedSets: CompletedSet[];
+  rankId: RankId;
+  rankSetPercents: number[];
 }

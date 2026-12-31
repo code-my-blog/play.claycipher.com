@@ -1,5 +1,6 @@
 import { Flame, Star, Trophy } from 'lucide-react';
 import { BOSS_ROSTER } from '../engine/curriculum';
+import { rankGrowthCopy, rankProgress } from '../engine/ranks';
 import { formatScore } from '../engine/scoring';
 import { formatSetScore } from '../engine/setHistory';
 import type { PlayerProgress } from '../types/game';
@@ -12,11 +13,25 @@ interface GamePanelProps {
 export function GamePanel({ progress, onOpenSet }: GamePanelProps) {
   const latest = progress.completedSets?.[0];
   const beaten = BOSS_ROSTER.filter((boss) => progress.defeatedBosses.includes(boss.id));
+  const ranks = rankProgress(progress);
 
   return (
     <aside className="game-panel" aria-label="Game panel">
       <p className="preference-kicker">Game panel</p>
       <h2>Your play so far</h2>
+      <section className="game-panel-rank" aria-label="Current rank">
+        <h3>Rank</h3>
+        <p>
+          <strong>{ranks.current.name}</strong>
+          <span> • {ranks.questionCount} questions in a set</span>
+        </p>
+        <p className="game-panel-note">
+          {ranks.next && ranks.gradeNeeded
+            ? `Next rank: ${ranks.next.name} • ${ranks.next.questionCount} questions • needs average ${ranks.gradeNeeded}`
+            : 'Top rank reached'}
+        </p>
+        <p className="game-panel-note">{rankGrowthCopy(progress)}</p>
+      </section>
       <div className="game-panel-stats">
         <div>
           <Trophy size={15} />

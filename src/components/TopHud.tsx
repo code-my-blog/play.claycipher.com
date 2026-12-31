@@ -1,5 +1,6 @@
 import { Flame, Save, Settings, Star, Trophy } from 'lucide-react';
 import { ART } from '../assets/art';
+import { rankHudLabel } from '../engine/ranks';
 import { getLevelFromXp } from '../engine/storage';
 import type { GameModeId, PlayerProgress } from '../types/game';
 
@@ -35,6 +36,9 @@ export function TopHud({ progress, onOpenSettings }: TopHudProps) {
             <div className="brand-title">AstroBubby • {MODE_TITLES[progress.mode]}</div>
             <div className="brand-sub">
               Class {progress.grade} • Level {level}
+            </div>
+            <div className="brand-rank" id="hud-rank">
+              {rankHudLabel(progress)}
             </div>
           </div>
         </button>

@@ -38,6 +38,7 @@ interface OrbitSprintModeProps {
   adaptiveLevels: AdaptiveMap;
   negativeMarking: boolean;
   timedSets: boolean;
+  questionCount: number;
   onDeckServed: (seenKeys: string[], lastKey: string | null) => void;
   onSetComplete: (set: CompletedSet) => void;
 }
@@ -59,6 +60,7 @@ export function OrbitSprintMode({
   adaptiveLevels,
   negativeMarking,
   timedSets,
+  questionCount,
   onDeckServed,
   onSetComplete,
 }: OrbitSprintModeProps) {
@@ -75,7 +77,7 @@ export function OrbitSprintMode({
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
   const [deck, setDeck] = useState<QuizQuestion[]>(() =>
     buildTrackedQuestionDeck(grade, board, {
-      count: 8,
+      count: questionCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects,
@@ -102,7 +104,7 @@ export function OrbitSprintMode({
     setActiveChapterId(null);
     setDeck(
       buildTrackedQuestionDeck(grade, board, {
-        count: 8,
+        count: questionCount,
         seenKeys: blockedKeys,
         lastKey: lastQuestionKey,
         focusSubjects,
@@ -133,7 +135,7 @@ export function OrbitSprintMode({
     const picked = buildTrackedQuestionDeck(grade, board, {
       subject: ch?.subject,
       chapterId: ch?.id,
-      count: 8,
+      count: questionCount,
       seenKeys: blockedKeys,
       lastKey: lastQuestionKey,
       focusSubjects: chapterId ? undefined : focusSubjects,
