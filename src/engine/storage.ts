@@ -217,7 +217,7 @@ export function resetPreferences(progress: PlayerProgress): PlayerProgress {
     preferencesSet: false,
     preferencesCleared: true,
     modeChosen: false,
-    landingSeen: true,
+    landingSeen: false,
   };
 }
 

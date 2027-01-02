@@ -67,6 +67,7 @@ export function App() {
   const [celebration, setCelebration] = useState<StreakCelebrationBurst | null>(null);
   const [modalTab, setModalTab] = useState<'preferences' | 'settings' | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [welcomeDone, setWelcomeDone] = useState(false);
   const [historySetId, setHistorySetId] = useState<string | null>(null);
   const [achievementsOpen, setAchievementsOpen] = useState(false);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
@@ -307,6 +308,7 @@ export function App() {
       return resetPreferences(withMilestone);
     });
     setModalTab(null);
+    setWelcomeDone(false);
   }
 
   function handleRestoreMilestone(milestoneId: string) {
@@ -328,7 +330,8 @@ export function App() {
   }
 
   const historySet = (progress.completedSets ?? []).find((set) => set.id === historySetId) ?? null;
-  const playStarted = progress.landingSeen && progress.preferencesSet && progress.modeChosen;
+  const showQuietWelcome = !progress.preferencesSet && !welcomeDone;
+  const playStarted = progress.preferencesSet && progress.modeChosen;
   const perpetualSession = isPerpetualSession(progress.sessionLength);
   const sessionQuestionCount = perpetualSession ? 1 : resolveSessionQuestionCount(progress);
 
@@ -360,13 +363,19 @@ export function App() {
   return (
     <StoryProvider storyOn={!progress.focusMode}>
     <div className={`app-shell ${progress.focusMode ? 'focus-mode' : ''} ${compactLayout ? 'compact-play' : 'wide-play'}`} data-theme={progress.theme}>
-      {!progress.landingSeen && (
-        <LandingScreen onContinue={() => updateProgress({ landingSeen: true })} onOpenPrivacy={() => setPrivacyOpen(true)} />
+      {showQuietWelcome && (
+        <LandingScreen
+          onContinue={() => {
+            setWelcomeDone(true);
+            updateProgress({ landingSeen: true });
+          }}
+          onOpenPrivacy={() => setPrivacyOpen(true)}
+        />
       )}
-      {progress.landingSeen && !progress.preferencesSet && (
+      {!showQuietWelcome && !progress.preferencesSet && (
         <PreferenceScreen progress={progress} onSave={handlePreferenceSave} />
       )}
-      {progress.landingSeen && progress.preferencesSet && !progress.modeChosen && (
+      {!showQuietWelcome && progress.preferencesSet && !progress.modeChosen && (
         <ModePickScreen
           onPick={(mode) => updateProgress({ mode, modeChosen: true })}
         />
@@ -548,7 +557,10 @@ export function App() {
           onCloudAuthChange={handleCloudAuthChange}
           onUpdate={updateProgress}
           onImportState={(imported) => setProgress(imported)}
-          onReset={() => setProgress(resetProgress())}
+          onReset={() => {
+            setProgress(resetProgress());
+            setWelcomeDone(false);
+          }}
           onResetPreferences={handleResetPreferences}
           onRestoreMilestone={handleRestoreMilestone}
           onOpenCompletedSet={(setId) => {
