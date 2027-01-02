@@ -1,6 +1,6 @@
 import type { QuizQuestion, SubjectId } from '../types/game';
 import { boardsForExamBank, examBankForTrack, type ExamBankId } from './examBanks';
-import { examCatalogFor } from './examCatalog';
+import { examBankPassesLocalCheck, examCatalogFor } from './examForge';
 import { chapterIdForConcept, poolKeyFor, rngFor, shuffleWithRng, type PoolQuery } from './questionPools';
 import { stampQuestionTags } from './questionTags';
 
@@ -33,7 +33,7 @@ function taggedExam(bank: ExamBankId, query: PoolQuery, index: number, fields: D
 
 export function generateExamQuestion(query: PoolQuery, index: number): QuizQuestion | null {
   const bank = examBankForTrack(query.track);
-  if (!bank) return null;
+  if (!bank || !examBankPassesLocalCheck(bank)) return null;
   const items = examCatalogFor(bank).filter((item) => item.subject === query.subject);
   if (items.length === 0) return null;
   const item = items[((index % items.length) + items.length) % items.length];

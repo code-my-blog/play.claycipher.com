@@ -91,6 +91,13 @@ function isLegacyExamPrompt(prompt: string): boolean {
   if (/\bitem \d{5,}:/i.test(text) || /drill set has \d+ practice cards/i.test(text)) return true;
   if (/^On a /i.test(text)) return true;
   if (/\b(?:item|set|unit check)\s*\d+\s*:/i.test(text)) return true;
+  if (
+    /^(?:name the engineering result\.|fill the blank in this entrance statement:|which statement correctly explains |pick the correct matched pair for this description:|a clinic revision item asks the following\.|solve or choose the best answer\.|which reason correctly supports the item about |which course statement is the right explanation of |answer this classroom question\.|which advanced reason matches |secondary blank to complete:|choose the entrance pair that fits this description:|which description matches the term |which admissions prompt is answered by |which (?:engineering|combined entrance|single-correct|advanced|institute|medical|admissions|readiness|course|classroom|seminar|primary|secondary|entrance-course|university-test) explanation belongs with )/i.test(
+      text
+    )
+  ) {
+    return true;
+  }
   return false;
 }
 

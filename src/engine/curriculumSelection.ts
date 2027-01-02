@@ -1,4 +1,6 @@
 import type { BoardTrack, CurriculumMode, CurriculumTrackId, PlayerProgress, QuizQuestion } from '../types/game';
+import { isExamBankId } from './examBanks';
+import { examBankPassesLocalCheck } from './examForge';
 export const INDIAN_SCHOOL_TRACKS: CurriculumTrackId[] = ['cbse', 'icse', 'telangana'];
 export const SCHOOL_TRACK_IDS: CurriculumTrackId[] = [
   'cbse',
@@ -154,7 +156,9 @@ export function isIndianTrack(track: CurriculumTrackId): boolean {
 }
 
 export function trackHasQuestions(track: CurriculumTrackId): boolean {
-  return TRACKS_WITH_QUESTIONS.includes(track);
+  if (!TRACKS_WITH_QUESTIONS.includes(track)) return false;
+  if (isExamBankId(track)) return examBankPassesLocalCheck(track);
+  return true;
 }
 
 export function playableTracks(tracks: readonly CurriculumTrackId[]): CurriculumTrackId[] {

@@ -28,26 +28,44 @@ const ELEMENT_NAME_PATTERN = new RegExp(`\\b(?:${ELEMENT_NAMES.join('|')})\\b`, 
 const ELEMENT_SYMBOL_PATTERN = new RegExp(`\\b(?:${ELEMENT_SYMBOLS.join('|')})\\b`, 'g');
 const FORMULA_PATTERN = /\b(?:[A-Z][a-z]?\d*){2,}(?:[·.][0-9A-Za-z½]+)?\b/g;
 
-export function examQuestionBodyKey(prompt: string | undefined): string {
-  if (!prompt) return '';
+const EXAM_TASK_FRAME_PATTERN =
+  /^(?:name the engineering result\.\s*|fill the blank in this entrance statement:\s*|which statement correctly explains\s+|pick the correct matched pair for this description:\s*|a clinic revision item asks the following\.\s*|solve or choose the best answer\.\s*|which reason correctly supports the item about\s+|which course statement is the right explanation of\s+|answer this classroom question\.\s*|which advanced reason matches\s+|secondary blank to complete:\s*|choose the entrance pair that fits this description:\s*|which description matches the term\s+|which admissions prompt is answered by\s+|which (?:engineering|combined entrance|single-correct|advanced|institute|medical|admissions|readiness|course|classroom|seminar|primary|secondary|entrance-course|university-test) explanation belongs with\s+)/i;
+
+function stripExamTaskFrame(prompt: string): string {
   return prompt
     .trim()
-    .replace(EXAM_SCENE_PATTERN, '')
-    .replace(EXAM_LEARNER_PATTERN, ' ')
-    .replace(EXAM_LABEL_PATTERN, ' ')
+    .replace(EXAM_TASK_FRAME_PATTERN, '')
+    .replace(/\s+is\s+_{2,}\.?$/i, '')
+    .trim();
+}
+
+export function examQuestionBodyKey(prompt: string | undefined): string {
+  if (!prompt) return '';
+  return stripExamTaskFrame(
+    prompt
+      .trim()
+      .replace(EXAM_SCENE_PATTERN, '')
+      .replace(EXAM_LEARNER_PATTERN, ' ')
+      .replace(EXAM_LABEL_PATTERN, ' ')
+  )
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^what is /, '')
+    .replace(/ is$/, '')
     .trim();
 }
 
 export function distinctExamPromptKey(prompt: string | undefined): string {
   if (!prompt) return '';
-  const body = prompt
-    .trim()
-    .replace(EXAM_SCENE_PATTERN, '')
-    .replace(EXAM_LEARNER_PATTERN, ' ')
-    .replace(EXAM_LABEL_PATTERN, ' ');
+  const body = stripExamTaskFrame(
+    prompt
+      .trim()
+      .replace(EXAM_SCENE_PATTERN, '')
+      .replace(EXAM_LEARNER_PATTERN, ' ')
+      .replace(EXAM_LABEL_PATTERN, ' ')
+  );
   FORMULA_PATTERN.lastIndex = 0;
   ELEMENT_SYMBOL_PATTERN.lastIndex = 0;
   ELEMENT_NAME_PATTERN.lastIndex = 0;

@@ -79,6 +79,14 @@ async function insertQuestions(rows) {
   return inserted.length;
 }
 
+const forge = await server.ssrLoadModule('/src/engine/examForge.ts');
+const failing = banks.EXAM_BANK_IDS.filter((track) => !forge.examBankPassesLocalCheck(track));
+if (failing.length > 0) {
+  console.error('Refusing to store exam banks that fail the local check:', failing.join(', '));
+  await server.close();
+  process.exit(1);
+}
+
 const storedByExam = {};
 for (const track of banks.EXAM_BANK_IDS) {
   await sql`DELETE FROM bank_questions WHERE track = ${track} AND id LIKE 'xq:%'`;
