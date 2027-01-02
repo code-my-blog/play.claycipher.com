@@ -642,6 +642,20 @@ button.achievements-stat {
   color: var(--text-muted);
 }
 
+.mode-pick-card {
+  display: grid;
+  gap: 2px;
+}
+
+.mode-pick-expect {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
 .settings-mode-grid {
   display: grid;
   gap: 8px;
@@ -1197,6 +1211,10 @@ button.achievements-stat {
     url('./assets/art/orbit-bg.webp') center / cover;
 }
 
+.landing-quiet {
+  align-items: center;
+}
+
 .landing-card {
   width: min(820px, 100%);
   margin: 12px 0 24px;
@@ -1206,6 +1224,70 @@ button.achievements-stat {
   border-radius: var(--radius-lg);
   box-shadow: var(--card-shadow);
   padding: 22px;
+}
+
+.landing-quiet .landing-card {
+  width: min(460px, 100%);
+  margin: 12px 0;
+  padding: 28px 24px 22px;
+  text-align: center;
+}
+
+.landing-quiet .landing-mascot {
+  width: 132px;
+  height: 132px;
+  margin: 0 auto 8px;
+}
+
+.landing-quiet .preference-kicker {
+  margin-top: 4px;
+}
+
+.landing-quiet h1 {
+  margin: 0 0 12px;
+  font-size: clamp(32px, 6vw, 40px);
+}
+
+.landing-lead {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.landing-open {
+  margin: 14px 0 12px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.landing-spark {
+  display: inline-block;
+  margin: 0 0 18px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.landing-quiet .landing-actions {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.landing-quiet .landing-actions .btn,
+.landing-quiet .landing-actions .preference-start {
+  width: 100%;
+  margin-top: 0;
+}
+
+.landing-quiet .landing-note,
+.landing-quiet .landing-disclaimer {
+  text-align: center;
 }
 
 .landing-hero {
@@ -1325,6 +1407,35 @@ button.achievements-stat {
 
 .privacy-card .btn {
   margin-top: 12px;
+}
+
+.privacy-card .landing-section:first-of-type {
+  margin-top: 8px;
+}
+
+.privacy-rank-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  font-size: 15px;
+}
+
+.privacy-rank-table caption {
+  caption-side: top;
+  margin-bottom: 8px;
+  text-align: left;
+  font-weight: 800;
+}
+
+.privacy-rank-table th,
+.privacy-rank-table td {
+  border: 2px solid var(--border-ink);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.privacy-rank-table th {
+  background: var(--bg-subtle);
 }
 
 .landing-store-grid {
@@ -2163,6 +2274,13 @@ button.achievements-stat {
   .landing-mascot {
     width: 72px;
     height: 72px;
+  }
+  .landing-quiet .landing-mascot {
+    width: 112px;
+    height: 112px;
+  }
+  .landing-quiet .landing-card {
+    padding: 22px 18px 18px;
   }
   .preference-mascot {
     width: 68px;
