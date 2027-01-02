@@ -128,12 +128,33 @@ for (const track of banks.EXAM_BANK_IDS) {
   }
   if (pending.length > 0) stored += await insertQuestions(pending);
   const rows = await sql`SELECT payload->>'prompt' AS prompt FROM bank_questions WHERE track = ${track} AND id LIKE 'xq:%'`;
-  const distinct = new Set(rows.map((row) => banks.distinctExamPromptKey(String(row.prompt ?? '')))).size;
-  storedByExam[track] = { stored, total: rows.length, distinct };
+  const prompts = rows.map((row) => String(row.prompt ?? ''));
+  const distinct = new Set(prompts.map((prompt) => banks.distinctExamPromptKey(prompt))).size;
+  storedByExam[track] = { stored, total: rows.length, distinct, prompts };
   console.log(`exam ${track} stored=${stored} total=${rows.length} distinct=${distinct}`);
 }
 
-const short = Object.entries(storedByExam).filter(([, row]) => row.distinct < banks.EXAM_DISTINCT_FLOOR);
+const bodySets = Object.fromEntries(
+  banks.EXAM_BANK_IDS.map((track) => [
+    track,
+    new Set(storedByExam[track].prompts.map((prompt) => banks.examQuestionBodyKey(prompt))),
+  ])
+);
+for (const track of banks.EXAM_BANK_IDS) {
+  let shared = 0;
+  for (const other of banks.EXAM_BANK_IDS) {
+    if (other === track) continue;
+    let count = 0;
+    for (const key of bodySets[track]) if (bodySets[other].has(key)) count += 1;
+    shared = Math.max(shared, count);
+  }
+  storedByExam[track].shared = shared;
+  delete storedByExam[track].prompts;
+}
+
+const short = Object.entries(storedByExam).filter(
+  ([, row]) => row.distinct < banks.EXAM_DISTINCT_FLOOR || row.shared > (banks.EXAM_SHARED_BODY_LIMIT ?? 0)
+);
 console.log(JSON.stringify({ storedByExam, short }, null, 2));
 await server.close();
 if (short.length > 0) process.exitCode = 1;

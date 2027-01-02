@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EXAM_BANK_IDS, EXAM_DISTINCT_FLOOR, boardsForExamBank, distinctExamPromptKey, questionBelongsToExamBank } from './examBanks';
+import { EXAM_BANK_IDS, EXAM_DISTINCT_FLOOR, boardsForExamBank, distinctExamPromptKey, examQuestionBodyKey, questionBelongsToExamBank } from './examBanks';
 import { examCatalogFor } from './examCatalog';
+import { examBankPassesLocalCheck, examSharedBodyCount } from './examForge';
 import { examSubjectsForBank } from './examGenerators';
 import { generatePoolQuestion } from './generators';
 import { pickQuestionDeck } from './questionPicker';
@@ -123,12 +124,30 @@ describe('separate exam question banks', () => {
     }
   });
 
+  it('keeps exam banks separate after dropping labels, elements, formulas, and numbers', () => {
+    for (const bank of EXAM_BANK_IDS) {
+      expect(examBankPassesLocalCheck(bank), bank).toBe(true);
+      const bodies = new Set(examCatalogFor(bank).map((item) => examQuestionBodyKey(item.prompt)));
+      expect(bodies.size, bank).toBeGreaterThanOrEqual(EXAM_DISTINCT_FLOOR);
+    }
+    for (let i = 0; i < EXAM_BANK_IDS.length; i += 1) {
+      for (let j = i + 1; j < EXAM_BANK_IDS.length; j += 1) {
+        const left = EXAM_BANK_IDS[i];
+        const right = EXAM_BANK_IDS[j];
+        expect(examSharedBodyCount(left, right), `${left} vs ${right}`).toBe(0);
+      }
+    }
+  });
+
   it('treats the same sentence with only numbers swapped as one question', () => {
     expect(distinctExamPromptKey('EAMCET unit check 2: electric current is measured in which SI unit?')).toBe(
       distinctExamPromptKey('EAMCET unit check 9: electric current is measured in which SI unit?')
     );
     expect(distinctExamPromptKey('a coil records 5 turns and a current factor of 17. What product is logged?')).toBe(
       distinctExamPromptKey('a coil records 8 turns and a current factor of 21. What product is logged?')
+    );
+    expect(distinctExamPromptKey('Which element does carbon name?')).toBe(
+      distinctExamPromptKey('Which element does oxygen name?')
     );
   });
 

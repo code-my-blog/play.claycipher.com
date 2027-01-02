@@ -1,7 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyNativeCors, handleNativePreflight } from './_auth.js';
 import { ensureSchema, getSql, isDbConfigured } from './_db.js';
-import { countDistinctExamPrompts, EXAM_DISTINCT_FLOOR } from './_examDistinct.js';
+import {
+  countDistinctExamPrompts,
+  examBodySet,
+  EXAM_DISTINCT_FLOOR,
+  EXAM_SHARED_BODY_LIMIT,
+  sharedBodyCount,
+} from './_examDistinct.js';
 
 const SUBJECTS = new Set(['math', 'science', 'physics', 'chemistry', 'biology', 'english']);
 const SCHOOL_TRACKS = new Set(['cbse', 'icse', 'telangana', 'japan', 'china', 'singapore']);
@@ -79,20 +85,42 @@ function isStoredQuestion(value: unknown): value is StoredQuestion {
   return true;
 }
 
-async function examBankStatus(
-  sql: ReturnType<typeof getSql>,
-  exam: string
-): Promise<{ total: number; distinct: number; ready: boolean }> {
+function isLegacyExamPrompt(prompt: string): boolean {
+  const text = prompt.trim();
+  if (!text) return true;
+  if (/\bitem \d{5,}:/i.test(text) || /drill set has \d+ practice cards/i.test(text)) return true;
+  if (/^On a /i.test(text)) return true;
+  if (/\b(?:item|set|unit check)\s*\d+\s*:/i.test(text)) return true;
+  return false;
+}
+
+async function loadExamPrompts(sql: ReturnType<typeof getSql>, exam: string): Promise<string[]> {
   const rows = await sql`
     SELECT payload->>'prompt' AS prompt
     FROM bank_questions
     WHERE track = ${exam}
       AND id LIKE 'xq:%'
   `;
-  const prompts = rows.map((row) => (typeof row.prompt === 'string' ? row.prompt : ''));
+  return rows.map((row) => (typeof row.prompt === 'string' ? row.prompt : ''));
+}
+
+async function examBankStatus(
+  sql: ReturnType<typeof getSql>,
+  exam: string
+): Promise<{ total: number; distinct: number; shared: number; ready: boolean }> {
+  const prompts = await loadExamPrompts(sql, exam);
   const distinct = countDistinctExamPrompts(prompts);
   const total = prompts.length;
-  return { total, distinct, ready: distinct >= EXAM_DISTINCT_FLOOR };
+  const legacy = prompts.some((prompt) => isLegacyExamPrompt(prompt));
+  const bodies = examBodySet(prompts);
+  let shared = 0;
+  for (const other of EXAM_BANKS) {
+    if (other === exam) continue;
+    const otherBodies = examBodySet(await loadExamPrompts(sql, other));
+    shared = Math.max(shared, sharedBodyCount(bodies, otherBodies));
+  }
+  const ready = !legacy && distinct >= EXAM_DISTINCT_FLOOR && shared <= EXAM_SHARED_BODY_LIMIT;
+  return { total, distinct, shared, ready };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -137,6 +165,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             track: bank,
             count: status.total,
             distinct: status.distinct,
+            shared: status.shared,
             ready: status.ready,
           });
         }
